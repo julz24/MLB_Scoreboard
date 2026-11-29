@@ -118,6 +118,20 @@ uint32_t cflTeamRGB(const char* ab) {
   return 0xEBEBEB;
 }
 
+// Couleur principale par equipe EPL pour le classement (eclaircie pour les DEL quand elle est trop foncee :
+// bleus marine, bordeaux). Code inconnu (equipe promue) -> blanc casse.
+uint32_t eplTeamRGB(const char* ab) {
+  struct Entry { const char* a; uint32_t rgb; };
+  static const Entry kColors[] = {
+    {"ARS",0xEF0107},{"AVL",0xC0306A},{"BHA",0x2E7FE0},{"BOU",0xDA291C},{"BRE",0xE30613},
+    {"CHE",0x2F6FD8},{"COV",0x59CBE8},{"CRY",0x3A6FD0},{"EVE",0x3366E0},{"FUL",0xFFFFFF},
+    {"HUL",0xF5A12D},{"IPS",0x3A72E0},{"LEE",0xFFFFFF},{"LIV",0xE0203C},{"MAN",0xDA291C},
+    {"MNC",0x6CABDD},{"NEW",0xFFFFFF},{"NFO",0xE53233},{"SUN",0xEB172B},{"TOT",0x6E86D8},
+  };
+  for (auto &e : kColors) if (strcmp(e.a, ab)==0) return e.rgb;
+  return 0xEBEBEB;
+}
+
 // ====================== BLIT LOGO (16x16) ======================
 void drawLogo(int xo, int yo, const uint16_t* logo) {
   if (!logo) { dma->drawRect(xo, yo, MLB_LOGO_W, MLB_LOGO_H, C(40, 40, 40)); return; }
@@ -1442,7 +1456,7 @@ void drawNoGameEPL(int px) {
   drawNoGameText(px);
 }
 // Classement EPL : diapositive sl = rangs sl*4+1 a sl*4+4. Rangee de 8 px : rang (bleu = 4 premiers,
-// places en Ligue des champions ; rouge = 3 derniers, relegation), logo 8x8, abreviation, points.
+// places en Ligue des champions ; rouge = 3 derniers, relegation), abreviation a la couleur de l'equipe, points.
 void drawStandingsEPL(int px, int sl) {
   int i0 = sl * EPL_STAND_PER;
   if (sl < 0 || i0 >= standCountEPL) return;
@@ -1455,10 +1469,9 @@ void drawStandingsEPL(int px, int sl) {
     dma->setTextColor(rank <= 4 ? C(90, 170, 255) : rank > standCountEPL - 3 ? C(255, 70, 70) : C(160, 160, 160));
     dma->setCursor(px + 12 - (int)strlen(buf) * 6, y);
     dma->print(buf);
-    const uint16_t* lg = eplLogo(t.abbr);
-    if (lg) drawLogoNHLArea(px + 13, y, lg, 20, 8);
-    dma->setTextColor(C(255, 255, 255));
-    dma->setCursor(px + 23, y);
+    uint32_t rgb = eplTeamRGB(t.abbr);
+    dma->setTextColor(C((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
+    dma->setCursor(px + 18, y);
     dma->print(t.abbr);
     snprintf(buf, sizeof(buf), "%d", t.pts);
     dma->setTextColor(C(239, 159, 39));

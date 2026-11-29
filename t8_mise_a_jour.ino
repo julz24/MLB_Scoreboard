@@ -105,6 +105,21 @@ static void fwPanel(int pct) {
   dma->show();
 }
 
+// Detail d'un echec de la bibliotheque Update, pour le journal : code et texte de l'erreur
+// (ex. 9 = activation de la partition refusee, 4 = relecture), partition visee et partition en
+// marche (avec son etat de validation), temps depuis le demarrage et memoire libre.
+// "firmware refuse" disparaissait apres un simple redemarrage : ces valeurs doivent dire pourquoi.
+void fwLogUpdateErr() {
+  const esp_partition_t* run = esp_ota_get_running_partition();
+  const esp_partition_t* nxt = esp_ota_get_next_update_partition(NULL);
+  esp_ota_img_states_t st = ESP_OTA_IMG_UNDEFINED;
+  if (run) esp_ota_get_state_partition(run, &st);
+  logAdd("MAJ: erreur Update " + String(Update.getError()) + " (" + String(Update.errorString()) + ")" +
+         ", vers " + String(nxt ? nxt->label : "?") + ", en marche " + String(run ? run->label : "?") +
+         " etat " + String((int)st) + ", depuis " + String(millis() / 60000UL) + " min" +
+         ", memoire " + String(ESP.getFreeHeap()) + " / bloc " + String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
+}
+
 // Telecharge et installe fwUrl. Ne revient pas en cas de succes (redemarrage).
 void fwInstall() {
   if (fwStat != FW_AVAILABLE || !fwUrl[0]) return;
@@ -152,7 +167,7 @@ void fwInstall() {
     int len = https.getSize();
     if (code != 200) { why = "telechargement refuse"; whyCode = FW_E_REFUSED; }
     else if (len <= 0 || (fwSize > 0 && (uint32_t)len != fwSize)) { why = "taille inattendue"; whyCode = FW_E_SIZE; }
-    else if (!Update.begin(len, U_FLASH)) { why = "pas de place pour le firmware"; whyCode = FW_E_NO_ROOM; }
+    else if (!Update.begin(len, U_FLASH)) { why = "pas de place pour le firmware"; whyCode = FW_E_NO_ROOM; fwLogUpdateErr(); }
     else {
       mbedtls_sha256_context sha;
       mbedtls_sha256_init(&sha);
@@ -179,10 +194,10 @@ void fwInstall() {
       mbedtls_sha256_free(&sha);
       char hex[65];
       for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", dig[i]);
-      if (writeErr) { why = "erreur d'ecriture en flash"; whyCode = FW_E_WRITE; }
+      if (writeErr) { why = "erreur d'ecriture en flash"; whyCode = FW_E_WRITE; fwLogUpdateErr(); }
       else if (got != len) { why = "telechargement interrompu"; whyCode = FW_E_INTERRUPTED; }
       else if (strcasecmp(hex, fwSha) != 0) { why = "somme SHA-256 differente"; whyCode = FW_E_CHECKSUM; }
-      else if (!Update.end(false)) { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; }
+      else if (!Update.end(false)) { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; fwLogUpdateErr(); }
       else ok = true;
       if (!ok) Update.abort();
     }
