@@ -62,6 +62,7 @@
 #include "logos_nba.h"         // logos NBA 20x20 (cle = abreviation ESPN)
 #include "logos_ncaa.h"        // logos NCAA football 20x20 (cle = abreviation ESPN)
 #include "logos_cfl.h"         // logos CFL 20x20 + alternatifs (cle = code du flux cfl.ca)
+#include "logos_epl.h"         // logos Premier League 20x20 + lion de la ligue (cle = abreviation ESPN)
 #include "logos_leagues_boot.h" // logos des ligues 28 px de haut - ecran de chargement
 #include "sport_util.h"        // templates communs aux sports (anyLive, buildRotAbbr)
 
@@ -215,6 +216,8 @@ typedef GameESPN GameNFL;
 typedef GameESPN GameNBA;
 typedef GameESPN GameCFL;    // CFL : flux du site cfl.ca converti dans la meme structure (memes dessins)
 #define MAX_GAMES_CFL 8
+typedef GameESPN GameEPL;    // Premier League : scoreboard ESPN soccer/eng.1 (memes champs, minute de jeu dans clockStr)
+#define MAX_GAMES_EPL 12
 typedef GameESPN GameNCAA;   // football universitaire ; conferenceId ESPN : ACC=1, Big 12=4, Big Ten=5, SEC=8, Pac-12=9
 struct RankNCAA { char abbr[6]; char rec[8]; };
 
@@ -322,13 +325,18 @@ char     cfgFavTeamCFL[4] = "";    // code CFL favori (MTL, WPG, BC...) ; "" = a
 bool     cfgLiveOnlyCFL   = false; // CFL : matchs en direct seulement
 bool     cfgShowStandCFL  = true;  // classement Est / Ouest dans la rotation
 char     cfgAltCFL[40]    = ",";   // logos alternatifs CFL choisis equipe par equipe (meme format que cfgAltNHL)
+bool     cfgSportEPL      = false; // Premier League (EPL) active (desactivee par defaut)
+char     cfgFavTeamEPL[4] = "";    // abreviation ESPN favorite (ARS, LIV, MNC...) ; "" = aucune
+bool     cfgLiveOnlyEPL   = false; // EPL : matchs en direct seulement
+bool     cfgShowStandEPL  = true;  // classement (20 equipes, 4 par diapositive) dans la rotation
 // Epingler un sport a un ou plusieurs panneaux : cfgPin[sport] = panneaux coches, bit i = panneau i+1
 // (bit 0 = gauche) ; 0 = dans la rotation. Un panneau n'appartient qu'a un sport.
-// Ordre des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL (comme renderUnified).
-uint8_t  cfgPin[7]        = {0, 0, 0, 0, 0, 0, 0};
+// Ordre des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL (comme renderUnified).
+#define NSPORT 8
+uint8_t  cfgPin[NSPORT]   = {0, 0, 0, 0, 0, 0, 0, 0};
 // Ordre des tuiles de la page Sports (bouton Reorganiser) : numeros de sport, meme ordre que cfgPin.
 // Sert seulement a la page web : la rotation du tableau ne change pas.
-uint8_t  cfgTileOrd[7]    = {0, 1, 2, 3, 4, 5, 6};
+uint8_t  cfgTileOrd[NSPORT] = {0, 1, 2, 3, 4, 5, 6, 7};
 
 // ----- Position de la meteo (plus aucune ville/cle ecrite en dur) -----
 // Par defaut : AUTOMATIQUE = geolocalisation de l'adresse IP publique de la
@@ -398,6 +406,10 @@ void loadCfg() {
     for (int i = 0; i < (int)CFL_LOGO_COUNT; i++) if (CFL_LOGOS[i].alt != CFL_LOGOS[i].data) { strcat(cfgAltCFL, CFL_LOGOS[i].abbr); strcat(cfgAltCFL, ","); }
   }
   { String fc = prefs.getString("favCfl", ""); fc.toCharArray(cfgFavTeamCFL, sizeof(cfgFavTeamCFL)); }
+  cfgSportEPL     = prefs.getBool("spEpl", false);
+  cfgLiveOnlyEPL  = prefs.getBool("liveEpl", false);
+  cfgShowStandEPL = prefs.getBool("showStEpl", true);
+  { String fe = prefs.getString("favEpl", ""); fe.toCharArray(cfgFavTeamEPL, sizeof(cfgFavTeamEPL)); }
   cfgSportNCAA     = prefs.getBool("spNcaa", false);
   cfgLiveOnlyNCAA  = prefs.getBool("liveNcaa", false);
   cfgShowStandNCAA = prefs.getBool("showStNcaa", true);
@@ -413,16 +425,20 @@ void loadCfg() {
   { String bn = prefs.getString("bname", DEFAULT_NAME); bn.toCharArray(cfgName, sizeof(cfgName)); if (!cfgName[0]) strcpy(cfgName, DEFAULT_NAME); }
   cfgPanels   = constrain(prefs.getUChar("panels", 4), PANELS_MIN, PANELS_MAX);
   panFailWant = prefs.getUChar("panFail", 0);
-  if (prefs.getBytesLength("pinM") == sizeof(cfgPin)) prefs.getBytes("pinM", cfgPin, sizeof(cfgPin));
-  else if (prefs.getBytesLength("pins") == sizeof(cfgPin)) {    // avant 3.4 : un seul panneau par sport (son numero)
-    prefs.getBytes("pins", cfgPin, sizeof(cfgPin));
+  // Avant la EPL (3.6), pinM et tord avaient 7 octets (7 sports) : la EPL part non epinglee, sa tuile a la fin.
+  size_t pinLen = prefs.getBytesLength("pinM");
+  if (pinLen == sizeof(cfgPin) || pinLen == 7) prefs.getBytes("pinM", cfgPin, pinLen);
+  else if (prefs.getBytesLength("pins") == 7) {    // avant 3.4 : un seul panneau par sport (son numero)
+    prefs.getBytes("pins", cfgPin, 7);
     for (int k = 0; k < 7; k++) cfgPin[k] = (cfgPin[k] >= 1 && cfgPin[k] <= PANELS_MAX) ? 1 << (cfgPin[k] - 1) : 0;
   }
-  for (int k = 0, taken = 0; k < 7; k++) { cfgPin[k] &= ((1 << PANELS_MAX) - 1) & ~taken; taken |= cfgPin[k]; }
-  if (prefs.getBytesLength("tord") == sizeof(cfgTileOrd)) {
-    uint8_t o[7]; prefs.getBytes("tord", o, sizeof(o));
-    int seen = 0; for (int k = 0; k < 7; k++) if (o[k] < 7) seen |= 1 << o[k];
-    if (seen == 0x7F) memcpy(cfgTileOrd, o, sizeof(o));   // chaque sport une seule fois, sinon ordre par defaut
+  for (int k = 0, taken = 0; k < NSPORT; k++) { cfgPin[k] &= ((1 << PANELS_MAX) - 1) & ~taken; taken |= cfgPin[k]; }
+  size_t ordLen = prefs.getBytesLength("tord");
+  if (ordLen == sizeof(cfgTileOrd) || ordLen == 7) {
+    uint8_t o[NSPORT]; prefs.getBytes("tord", o, ordLen);
+    if (ordLen == 7) o[7] = 7;
+    int seen = 0; for (int k = 0; k < NSPORT; k++) if (o[k] < NSPORT) seen |= 1 << o[k];
+    if (seen == (1 << NSPORT) - 1) memcpy(cfgTileOrd, o, sizeof(o));   // chaque sport une seule fois, sinon ordre par defaut
   }
   if (cfgWxCity[0]) {   // ville choisie : on reprend sa position memorisee (aucun appel reseau au boot)
     float la = prefs.getFloat("wxLat", NAN), lo = prefs.getFloat("wxLon", NAN);
@@ -474,6 +490,10 @@ void saveCfg() {
   prefs.putBool("showStCfl", cfgShowStandCFL);
   prefs.putString("altCflL", cfgAltCFL);
   prefs.putString("favCfl", String(cfgFavTeamCFL));
+  prefs.putBool("spEpl", cfgSportEPL);
+  prefs.putBool("liveEpl", cfgLiveOnlyEPL);
+  prefs.putBool("showStEpl", cfgShowStandEPL);
+  prefs.putString("favEpl", String(cfgFavTeamEPL));
   prefs.putBool("spNcaa", cfgSportNCAA);
   prefs.putBool("liveNcaa", cfgLiveOnlyNCAA);
   prefs.putBool("showStNcaa", cfgShowStandNCAA);
@@ -570,6 +590,13 @@ int  favIdxCFL = -1;
 int  rotListCFL[MAX_GAMES_CFL];
 int  rotCountCFL = 0, rotBaseCFL = 0;
 unsigned long lastFetchCFL = 0, lastStandCFL = 0;
+
+GameEPL gamesEPL[MAX_GAMES_EPL];
+int  gameCountEPL = 0;
+int  favIdxEPL = -1;
+int  rotListEPL[MAX_GAMES_EPL];
+int  rotCountEPL = 0, rotBaseEPL = 0;
+unsigned long lastFetchEPL = 0, lastStandEPL = 0;
 
 GameNCAA gamesNCAA[MAX_GAMES_NCAA];
 int  gameCountNCAA = 0;
@@ -786,3 +813,14 @@ StandDivCFL standDivCFL[2] = {
   { "OUEST", "WEST", {}, 0 },
 };
 bool standValidCFL = false;
+
+// ====================== CLASSEMENT EPL (globals) ======================
+// site.api.espn.com/apis/v2/sports/soccer/eng.1/standings : une seule table de 20 equipes,
+// triee par rang. Diapositives de 4 equipes (rang, logo, abreviation, points) : 1-4, 5-8... 17-20.
+struct StandTeamEPL { char abbr[4]; int pts; };
+#define EPL_STAND_MAX 24
+#define EPL_STAND_PER 4
+StandTeamEPL standEPL[EPL_STAND_MAX];
+int  standCountEPL = 0;
+bool standValidEPL = false;
+int eplStandSlides() { return (standCountEPL + EPL_STAND_PER - 1) / EPL_STAND_PER; }

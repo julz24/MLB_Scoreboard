@@ -692,14 +692,15 @@ void drawRaceNHL(int px, int div, int slot) {
 // toujours la meme division. renderUnified() remet ce compteur a zero a chaque rendu.
 int standShown[10];
 int standShownN = 0;
-// Cle unique d'une division/diapositive de classement (MLB 0-5, NHL 16+, NFL 32+, NBA 48+, NCAA 64, CFL 80+).
-static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN) {
+// Cle unique d'une division/diapositive de classement (MLB 0-5, NHL 16+, NFL 32+, NBA 48+, NCAA 64, CFL 80+, EPL 96+).
+static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC) {
   if (c < nM) return c;
   if (c < nM + nH) return 16 + (c - nM);
   if (c < nM + nH + nF) return 32 + (c - nM - nH);
   if (c < nM + nH + nF + nB) return 48 + (c - nM - nH - nF);
   if (c < nM + nH + nF + nB + nN) return 64;
-  return 80 + (c - nM - nH - nF - nB - nN);
+  if (c < nM + nH + nF + nB + nN + nC) return 80 + (c - nM - nH - nF - nB - nN);
+  return 96 + (c - nM - nH - nF - nB - nN - nC);
 }
 bool standIsShown(int key) {
   for (int i = 0; i < standShownN; i++) if (standShown[i] == key) return true;
@@ -731,17 +732,18 @@ int drawStandingsCombined(int px, int offset) {
   int nNba  = (cfgSportNBA  && standValidNBA   && cfgShowStandNBA)  ? 6 : 0;
   int nNcaa = (cfgSportNCAA && rankValidNCAA   && cfgShowStandNCAA) ? 1 : 0;
   int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
-  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl;
+  int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
+  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl;
   if (total == 0) { drawEmptySlot(px, "-"); return 0; }
   int idx = (combinedStandRot + offset) % total;
   int skipped = 0;
   for (int t = 0; t < total; t++) {          // saute ce qui est deja a l'ecran
     int cand = (combinedStandRot + offset + t) % total;
-    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa);
+    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
     if (!standIsShown(key)) { idx = cand; skipped = t; break; }
   }                                           // tout deja affiche (1 seule division) : on garde le 1er
   {
-    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa);
+    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
     standMarkShown(key);
   }
   if (idx < nMlb) {
@@ -757,8 +759,10 @@ int drawStandingsCombined(int px, int offset) {
     drawStandingsNBA(px, idx - nMlb - nNhl - nNfl);
   } else if (idx < nMlb + nNhl + nNfl + nNba + nNcaa) {
     drawRankingNCAA(px);
-  } else {
+  } else if (idx < nMlb + nNhl + nNfl + nNba + nNcaa + nCfl) {
     drawStandingsCFL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa);
+  } else {
+    drawStandingsEPL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl);
   }
   return skipped;
 }
@@ -1409,6 +1413,58 @@ void drawNoGameCFL(int px) {
   if (lg) drawTeamLogoNFL(px + 5, 6, lg);
   else    blit565(px + 1 + (28 - CFL_LEAGUE_W) / 2, (32 - CFL_LEAGUE_H) / 2, LOGO_CFL_LEAGUE, CFL_LEAGUE_W, CFL_LEAGUE_H);
   drawNoGameText(px);
+}
+
+// ====================== PREMIER LEAGUE (EPL) ======================
+// Meme mise en page que la NFL : logos 20x20 aux deux bouts (visiteur a gauche, local a droite),
+// pointage sous chaque logo. En direct : la demie en haut (1re / 2e), la minute de jeu en bas
+// ("67'", "90+3'") ; "Mi-t" a la mi-temps. Code inconnu (equipe promue) -> cadre gris.
+static const uint16_t* eplLogo(const char* ab) { return eplLogoByAbbrev(ab); }
+void drawPanelEPL(int px, const GameEPL& g) {
+  const uint16_t grey = C(120, 120, 120);
+  drawTeamLogoNFL(px,                   NFL_LOGO_Y, eplLogo(g.awayAbbr));
+  drawTeamLogoNFL(px + NFL_COL_RIGHT_X, NFL_LOGO_Y, eplLogo(g.homeAbbr));
+  if (g.state == 0) { drawClockNFL(px, g.timeStr, grey); return; }   // a venir : heure locale (ou "Rep.")
+  drawScoreNFL(px, g.awayScore);
+  drawScoreNFL(px + NFL_COL_RIGHT_X, g.homeScore);
+  if (g.state == 2)    drawClockNFL(px, T("Fin", "Final"), grey);
+  else if (g.halftime) drawClockNFL(px, T("Mi-t", "HT"), grey);
+  else {
+    drawQuarterNFL(px, g.period >= 2 ? T("2e", "2H") : T("1re", "1H"));
+    drawClockNFL(px, g.clockStr, grey);
+  }
+}
+// EPL "aucun match" : logo du favori (20x20) ou, sans favori, le lion de la ligue.
+void drawNoGameEPL(int px) {
+  const uint16_t* lg = cfgFavTeamEPL[0] ? eplLogo(cfgFavTeamEPL) : nullptr;
+  if (lg) drawTeamLogoNFL(px + 5, 6, lg);
+  else    blit565(px + 1 + (28 - EPL_LEAGUE_W) / 2, (32 - EPL_LEAGUE_H) / 2, LOGO_EPL_LEAGUE, EPL_LEAGUE_W, EPL_LEAGUE_H);
+  drawNoGameText(px);
+}
+// Classement EPL : diapositive sl = rangs sl*4+1 a sl*4+4. Rangee de 8 px : rang (bleu = 4 premiers,
+// places en Ligue des champions ; rouge = 3 derniers, relegation), logo 8x8, abreviation, points.
+void drawStandingsEPL(int px, int sl) {
+  int i0 = sl * EPL_STAND_PER;
+  if (sl < 0 || i0 >= standCountEPL) return;
+  dma->setTextSize(1);
+  for (int k = 0; k < EPL_STAND_PER && i0 + k < standCountEPL; k++) {
+    const StandTeamEPL& t = standEPL[i0 + k];
+    int rank = i0 + k + 1, y = k * 8;
+    char buf[6];
+    snprintf(buf, sizeof(buf), "%d", rank);
+    dma->setTextColor(rank <= 4 ? C(90, 170, 255) : rank > standCountEPL - 3 ? C(255, 70, 70) : C(160, 160, 160));
+    dma->setCursor(px + 12 - (int)strlen(buf) * 6, y);
+    dma->print(buf);
+    const uint16_t* lg = eplLogo(t.abbr);
+    if (lg) drawLogoNHLArea(px + 13, y, lg, 20, 8);
+    dma->setTextColor(C(255, 255, 255));
+    dma->setCursor(px + 23, y);
+    dma->print(t.abbr);
+    snprintf(buf, sizeof(buf), "%d", t.pts);
+    dma->setTextColor(C(239, 159, 39));
+    dma->setCursor(px + 64 - (int)strlen(buf) * 6, y);
+    dma->print(buf);
+  }
 }
 
 // Top 6 NCAA : 2 colonnes x 3 rangees. Chaque case (32x10) : rang, logo 10x10

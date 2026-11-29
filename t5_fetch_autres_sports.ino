@@ -1,5 +1,5 @@
 // ============================================================
-//  t5_fetch_autres_sports.ino - Reseau : avantage numerique LNH, PWHL, NBA, NCAA, CFL (matchs et classements).
+//  t5_fetch_autres_sports.ino - Reseau : avantage numerique LNH, PWHL, NBA, NCAA, CFL, EPL (matchs et classements).
 //  Onglet du croquis MLB_Scoreboard : l'IDE Arduino colle les onglets .ino a la
 //  suite de MLB_Scoreboard.ino, par ordre alphabetique (t1, t2, ... t7).
 // ============================================================
@@ -869,4 +869,114 @@ bool fetchStandingsCFL() {
     return true;
   }
   return false;
+}
+
+// ====================== PREMIER LEAGUE (EPL) : MATCHS ======================
+// Scoreboard ESPN soccer/eng.1, meme format que NFL / NBA (espnParseEvent). dates=AAAAMMJJ du jour
+// local. Minute de jeu ESPN : "67'", "45'+2'", "90'+3'" -> "90+3'" (plus court, tient entre les logos).
+static void eplClock(char* s) {
+  char* w = s;
+  for (const char* p = s; *p; p++) {
+    if (*p == '\'' && p[1] == '+') continue;   // apostrophe avant le temps additionnel
+    *w++ = *p;
+  }
+  *w = 0;
+}
+bool fetchGamesEPL() {
+  struct tm tmNow;
+  if (!getSportDay(tmNow)) { logAdd("fetchGamesEPL: NTP pas pret"); return false; }
+  tzOffsetSec = computeTzOffset();
+  char dStr[9];
+  strftime(dStr, sizeof(dStr), "%Y%m%d", &tmNow);
+  int blen = 0;
+  uint8_t* buf = httpsDownload("fetchGamesEPL", "site.api.espn.com",
+                               String("https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard?dates=") + dStr, 400000, blen);
+  if (!buf) return false;
+
+  JsonDocument filter;
+  espnScoreboardFilter(filter);
+  JsonDocument doc(&psramAllocator);
+  DeserializationError err = deserializeJson(doc, (char*)buf, blen,
+                                             DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(30));
+  free(buf);
+  if (err) { logAdd("fetchGamesEPL: JSON " + String(err.c_str())); return false; }
+
+  long todayDay = nflDaysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
+  int n = 0;
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  for (JsonObject ev : doc["events"].as<JsonArray>()) {
+    if (n >= MAX_GAMES_EPL) break;
+    GameEPL g;
+    if (!espnParseEvent(ev, todayDay, g, 3)) continue;
+    g.poss = 0;
+    g.wasOT = false;                                   // pas de prolongation en championnat
+    eplClock(g.clockStr);
+    const char* nm = ev["competitions"][0]["status"]["type"]["name"] | "";
+    if (strstr(nm, "POSTPONED") || strstr(nm, "CANCELED") || strstr(nm, "SUSPENDED")) {   // reporte : pas de pointage
+      g.state = 0;
+      strcpy(g.timeStr, T("Rep.", "PPD"));
+    }
+    gamesEPL[n++] = g;
+  }
+  gameCountEPL = n;
+  buildRotationEPL();
+  dirty = true;
+  logAdd("EPL: " + String(gameCountEPL) + " matchs (favori idx=" + String(favIdxEPL) + ", rotation=" + String(rotCountEPL) + ")");
+  xSemaphoreGive(dataMutex);
+  return true;
+}
+
+// ====================== PREMIER LEAGUE (EPL) : CLASSEMENT ======================
+// site.api.espn.com/apis/v2/sports/soccer/eng.1/standings : children[0] = la ligue entiere (20 equipes),
+// stats "rank" et "points" (nombres a virgule). Trie par rang au cas ou l'ordre changerait.
+bool fetchStandingsEPL() {
+  int blen = 0;
+  uint8_t* buf = httpsDownload("ClassementEPL", "site.api.espn.com",
+                               "https://site.api.espn.com/apis/v2/sports/soccer/eng.1/standings", 300000, blen);
+  if (!buf) return false;
+
+  JsonDocument filter;
+  JsonObject ef = filter["children"][0]["standings"]["entries"][0].to<JsonObject>();
+  ef["team"]["abbreviation"] = true;
+  JsonObject sf = ef["stats"][0].to<JsonObject>();
+  sf["name"] = true;
+  sf["value"] = true;
+  JsonDocument doc(&psramAllocator);
+  DeserializationError err = deserializeJson(doc, (char*)buf, blen,
+                                             DeserializationOption::Filter(filter),
+                                             DeserializationOption::NestingLimit(20));
+  free(buf);
+  if (err) { logAdd("ClassementEPL: JSON " + String(err.c_str())); return false; }
+
+  JsonArray entries = doc["children"][0]["standings"]["entries"].as<JsonArray>();
+  if (entries.isNull()) { logAdd("ClassementEPL: pas d'entrees"); return false; }
+  StandTeamEPL tt[EPL_STAND_MAX];
+  int rk[EPL_STAND_MAX];
+  int n = 0;
+  for (JsonObject en : entries) {
+    if (n >= EPL_STAND_MAX) break;
+    strncpy(tt[n].abbr, en["team"]["abbreviation"] | "???", 3); tt[n].abbr[3] = 0;
+    tt[n].pts = 0; rk[n] = 99;
+    for (JsonObject s : en["stats"].as<JsonArray>()) {
+      const char* nm = s["name"] | "";
+      if (strcmp(nm, "points") == 0)    tt[n].pts = (int)lroundf(s["value"].as<float>());
+      else if (strcmp(nm, "rank") == 0) rk[n] = (int)lroundf(s["value"].as<float>());
+    }
+    n++;
+  }
+  if (n == 0) { logAdd("ClassementEPL: aucune equipe"); return false; }
+  for (int i = 1; i < n; i++) {                      // tri par insertion sur le rang (stable)
+    StandTeamEPL t = tt[i]; int r = rk[i], j = i - 1;
+    while (j >= 0 && rk[j] > r) { tt[j + 1] = tt[j]; rk[j + 1] = rk[j]; j--; }
+    tt[j + 1] = t; rk[j + 1] = r;
+  }
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  for (int i = 0; i < n; i++) standEPL[i] = tt[i];
+  standCountEPL = n;
+  standValidEPL = true;
+  dirty = true;
+  xSemaphoreGive(dataMutex);
+  logAdd("ClassementEPL: " + String(n) + " equipes, 1er " + String(tt[0].abbr) + " " + String(tt[0].pts) + " pts");
+  return true;
 }
