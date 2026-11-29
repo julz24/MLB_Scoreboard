@@ -139,7 +139,7 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .gt.sent{border-color:var(--pri)}
 .gr{display:flex;align-items:center;gap:10px;margin:3px 0}
 .gr canvas{width:32px;height:32px;image-rendering:pixelated;background:#000;border-radius:8px;flex:none}
-.gab{flex:1;font-size:16px;font-weight:500}
+.gab{flex:1;min-width:0;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .gsc{font-size:20px;font-weight:500}
 .gr.dim .gab,.gr.dim .gsc{color:var(--mut)}
 .gst{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--mut);margin-top:6px}
@@ -1173,6 +1173,44 @@ function toggleLogs(){
   else if(logsTimer){ clearInterval(logsTimer); logsTimer=null; }
 }
 // ---- Tuiles de matchs (accueil) : un clic envoie le match au panneau 1 pour une etape de rotation ----
+// Nom affiche sur la tuile : la ville de l'equipe (cle = abreviation, ou id pour la MLB), l'ecole en
+// NCAA, le club en EPL. Deux equipes de la meme ville (Rangers / Islanders) : leur surnom.
+const CITY={
+ 0:{ANA:"Anaheim",BOS:"Boston",BUF:"Buffalo",CGY:"Calgary",CAR:"Carolina",CHI:"Chicago",COL:"Colorado",
+  CBJ:"Columbus",DAL:"Dallas",DET:"Detroit",EDM:"Edmonton",FLA:"Florida",LAK:"Los Angeles",MIN:"Minnesota",
+  MTL:"Montréal",NSH:"Nashville",NJD:"New Jersey",NYI:"New York",NYR:"New York",OTT:"Ottawa",
+  PHI:"Philadelphia",PIT:"Pittsburgh",SJS:"San Jose",STL:"St. Louis",TBL:"Tampa Bay",TOR:"Toronto",
+  UTA:"Utah",VGK:"Vegas",WSH:"Washington",WPG:"Winnipeg",SEA:"Seattle",VAN:"Vancouver"},
+ 1:{108:"Los Angeles",109:"Arizona",110:"Baltimore",111:"Boston",112:"Chicago",113:"Cincinnati",
+  114:"Cleveland",115:"Colorado",116:"Detroit",117:"Houston",118:"Kansas City",119:"Los Angeles",
+  120:"Washington",121:"New York",133:"Sacramento",134:"Pittsburgh",135:"San Diego",136:"Seattle",
+  137:"San Francisco",138:"St. Louis",139:"Tampa Bay",140:"Texas",141:"Toronto",142:"Minnesota",
+  143:"Philadelphia",144:"Atlanta",145:"Chicago",146:"Miami",147:"New York",158:"Milwaukee"},
+ 2:{ARI:"Arizona",ATL:"Atlanta",BAL:"Baltimore",BUF:"Buffalo",CAR:"Carolina",CHI:"Chicago",
+  CIN:"Cincinnati",CLE:"Cleveland",DAL:"Dallas",DEN:"Denver",DET:"Detroit",GB:"Green Bay",HOU:"Houston",
+  IND:"Indianapolis",JAX:"Jacksonville",KC:"Kansas City",LAC:"Los Angeles",LAR:"Los Angeles",
+  LV:"Las Vegas",MIA:"Miami",MIN:"Minnesota",NE:"New England",NO:"New Orleans",NYG:"New York",
+  NYJ:"New York",PHI:"Philadelphia",PIT:"Pittsburgh",SEA:"Seattle",SF:"San Francisco",TB:"Tampa Bay",
+  TEN:"Tennessee",WSH:"Washington"},
+ 3:{ATL:"Atlanta",BOS:"Boston",BKN:"Brooklyn",CHA:"Charlotte",CHI:"Chicago",CLE:"Cleveland",
+  DAL:"Dallas",DEN:"Denver",DET:"Detroit",GS:"Golden State",HOU:"Houston",IND:"Indiana",
+  LAC:"Los Angeles",LAL:"Los Angeles",MEM:"Memphis",MIA:"Miami",MIL:"Milwaukee",MIN:"Minnesota",
+  NO:"New Orleans",NY:"New York",OKC:"Oklahoma City",ORL:"Orlando",PHI:"Philadelphia",PHX:"Phoenix",
+  POR:"Portland",SAC:"Sacramento",SA:"San Antonio",TOR:"Toronto",UTAH:"Utah",WSH:"Washington"},
+ 5:{BOS:"Boston",MIN:"Minnesota",MTL:"Montréal",NY:"New York",OTT:"Ottawa",SEA:"Seattle",TOR:"Toronto",
+  VAN:"Vancouver",DET:"Detroit",HAM:"Hamilton",SJ:"San Jose",VGS:"Vegas"},
+ 6:{BC:"Vancouver",CGY:"Calgary",EDM:"Edmonton",HAM:"Hamilton",MTL:"Montréal",OTT:"Ottawa",
+  SSK:"Regina",TOR:"Toronto",WPG:"Winnipeg"},
+ 7:{ARS:"Arsenal",AVL:"Aston Villa",BOU:"Bournemouth",BRE:"Brentford",BHA:"Brighton",CHE:"Chelsea",
+  COV:"Coventry",CRY:"Crystal Palace",EVE:"Everton",FUL:"Fulham",HUL:"Hull City",IPS:"Ipswich",
+  LEE:"Leeds",LIV:"Liverpool",MNC:"Man City",MAN:"Man United",NEW:"Newcastle",NFO:"Nottingham",
+  SUN:"Sunderland",TOT:"Tottenham"}};
+const NICK={0:NHL_TEAMS,1:TEAMS,2:NFL_TEAMS,3:NBA_TEAMS};
+function gmName(g,w){
+  const C=g.s==4?NCAA_TEAMS:(CITY[g.s]||{}), k=gmKey(g,w), a=C[k];
+  if(a&&a===C[gmKey(g,1-w)]&&NICK[g.s]&&NICK[g.s][k]) return NICK[g.s][k];
+  return (a||(w==0?g.a:g.h)).replace(/&/g,'&amp;');
+}
 const LG=[["LNH","NHL"],["MLB","MLB"],["NFL","NFL"],["NBA","NBA"],["NCAA","NCAA"],["LPHF","PWHL"],["LCF","CFL"],["EPL","EPL"]];
 let gmData=null, gmJson='', gmLang=-1, gmAlt=null, gmHintT=null, gmBusy=false;
 const gmLogo={}, gmQ=[];
@@ -1206,7 +1244,7 @@ function gmRender(){
     const fin=g.st==2;
     const row=w=>{ const sc=w==0?g.as:g.hs, ot=w==0?g.hs:g.as;
       return '<div class="gr'+(fin&&sc<ot?' dim':'')+'"><canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas>'+
-             '<span class="gab">'+(w==0?g.a:g.h)+'</span><span class="gsc">'+(g.st==0?'':sc)+'</span></div>'; };
+             '<span class="gab">'+gmName(g,w)+'</span><span class="gsc">'+(g.st==0?'':sc)+'</span></div>'; };
     return '<div class="gt'+(gmId(g)==gmData.force?' sent':'')+'" onclick="gmShow('+i+')">'+row(0)+row(1)+
            '<div class="gst"><span'+(g.st==1?' class="lv"':'')+'>'+gmStatus(g)+'</span><span class="lg">'+LG[g.s][lang]+'</span></div></div>';
   }).join('');
