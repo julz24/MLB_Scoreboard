@@ -1173,6 +1173,8 @@ function gmRender(){
   gmArrows();
 }
 // Logos : les pixels memes du panneau (/api/logo), un telechargement a la fois, gardes en memoire.
+// Le navigateur les garde 1 h : la version du firmware dans l'adresse fait voir tout de suite
+// les logos changes par une mise a jour.
 function gmPaint(c){
   const L=gmLogo[c.dataset.l];
   if(L===undefined){ if(!gmQ.includes(c.dataset.l)) gmQ.push(c.dataset.l); gmNext(); return; }
@@ -1182,7 +1184,7 @@ function gmNext(){
   if(gmBusy||!gmQ.length) return;
   gmBusy=true;
   const k=gmQ.shift(), p=k.split('|');
-  fetch('/api/logo?s='+p[0]+'&a='+encodeURIComponent(p[1])+(p[2]?'&alt='+p[2]:''))
+  fetch('/api/logo?s='+p[0]+'&a='+encodeURIComponent(p[1])+(p[2]?'&alt='+p[2]:'')+'&v='+((lastState&&lastState.fw)||''))
   .then(r=>r.ok?r.arrayBuffer():null).then(b=>{
     let img=null;
     if(b&&b.byteLength>2){
