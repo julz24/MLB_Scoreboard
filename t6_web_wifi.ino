@@ -517,8 +517,16 @@ void handleSet() {
     logAdd("Panneaux: " + String(cfgPanels) + " -> redemarrage");
     flushCfg();
     delay(500);
-    ESP.restart();
+    cleanRestart();
   }
+}
+
+// Redemarrage voulu : quitte d'abord le WiFi proprement, pour que le routeur sache tout de
+// suite que le tableau part. Sans ca, apres une mise a jour, le routeur pouvait encore croire
+// le tableau connecte et refuser sa reconnexion -> portail "scoreboard-setup" au redemarrage.
+void cleanRestart() {
+  if (WiFi.status() == WL_CONNECTED) { WiFi.disconnect(false); delay(400); }
+  ESP.restart();
 }
 
 // ====================== WIFI : identifiants NVS ======================
@@ -578,22 +586,44 @@ bool ensurePublicDns() {
          (kept ? ", DNS du reseau " + IPAddress(curMain).toString() + " garde en secours" : String("")));
   return true;
 }
+// Raison du dernier decrochage WiFi (codes de l'ESP32 : 15 = poignee de main expiree,
+// 201 = reseau introuvable, 202 = mot de passe refuse...), notee dans le journal.
+volatile uint8_t staLastReason = 0;
+static void watchStaReason() {
+  static bool on = false;
+  if (on) return;
+  on = true;
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t info) { staLastReason = info.wifi_sta_disconnected.reason; },
+               ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+}
+static String staReasonTxt() { return staLastReason ? " (raison " + String(staLastReason) + ")" : String(""); }
+
 bool connectSTA() {
   loadWifi();
   if (staSsid.length() == 0) return false;       // vide -> portail
+  watchStaReason();
   WiFi.mode(WIFI_STA);
   WiFi.setHostname(cfgName);
   WiFi.setAutoReconnect(true);   // explicite : se reconnecte seul si le routeur redemarre en cours de route
-  WiFi.begin(staSsid.c_str(), staPass.c_str());
   Serial.printf("Connexion a \"%s\" ", staSsid.c_str());
   unsigned long t0 = millis();
-  while (WiFi.status() != WL_CONNECTED &&
-         millis() - t0 < (unsigned long)WIFI_CONNECT_TIMEOUT_S * 1000) {
-    delay(300); Serial.print(".");
-    bootWifiAnim();   // logo WiFi blanc anime pendant la recherche
+  bool ok = false;
+  // 2 essais avant le portail : le 1er echoue parfois juste apres un redemarrage
+  // (le routeur n'a pas encore oublie l'ancienne connexion du tableau).
+  for (int essai = 1; essai <= 2 && !ok; essai++) {
+    staLastReason = 0;
+    if (essai == 2) { WiFi.disconnect(false); delay(1000); }
+    WiFi.begin(staSsid.c_str(), staPass.c_str());
+    unsigned long t1 = millis();
+    while (WiFi.status() != WL_CONNECTED &&
+           millis() - t1 < (unsigned long)WIFI_CONNECT_TIMEOUT_S * 1000) {
+      delay(300); Serial.print(".");
+      bootWifiAnim();   // logo WiFi blanc anime pendant la recherche
+    }
+    ok = WiFi.status() == WL_CONNECTED;
+    if (!ok) logAdd("WiFi \"" + staSsid + "\": essai " + String(essai) + " echoue" + staReasonTxt());
   }
   Serial.println();
-  bool ok = WiFi.status() == WL_CONNECTED;
   logAdd("WiFi \"" + staSsid + "\": " + (ok ? "connecte" : "echec") +
          " en " + String(millis() - t0) + "ms");
 
@@ -629,9 +659,21 @@ void portalShowPanel() {
   dma->show();
 }
 
-void handlePortalRoot() { server.send_P(200, "text/html", PORTAL_HTML); }
+unsigned long portalUseAt = 0;   // derniere utilisation de la page du portail (0 = jamais)
+void handlePortalRoot() { portalUseAt = millis(); server.send_P(200, "text/html", PORTAL_HTML); }
+
+// Journal (aussi servi en mode portail : on y voit pourquoi la connexion a echoue).
+void handleLogs() {
+  // Copie sous mutex puis envoi hors mutex : netTask peut decaler logBuf a tout moment.
+  static char logCopy[LOG_MAX + 1];
+  if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
+  memcpy(logCopy, logBuf, logLen + 1);
+  if (logMutex) xSemaphoreGive(logMutex);
+  server.send(200, "text/plain", logCopy);
+}
 
 void handleScan() {
+  portalUseAt = millis();
   int n = WiFi.scanNetworks();
   String j = "[";
   for (int i = 0; i < n; i++) {
@@ -693,6 +735,7 @@ void startConfigPortal() {
   server.on("/", handlePortalRoot);
   server.on("/scan", handleScan);
   server.on("/save", handleSave);
+  server.on("/api/logs", handleLogs);
   server.onNotFound(handleCaptiveRedirect);
   server.begin();
 }
@@ -715,19 +758,23 @@ void portalRetrySaved() {
   if (WiFi.status() == WL_CONNECTED) {
     logAdd("Portail: reseau \"" + staSsid + "\" revenu -> redemarrage en mode normal");
     delay(300);
-    ESP.restart();
+    cleanRestart();
   }
   if (trying) {
     if (millis() - tryStart >= 15000) {          // echec de cette tentative
       trying = false;
       lastTry = millis();
+      logAdd("Portail: reseau \"" + staSsid + "\" toujours absent" + staReasonTxt());
       WiFi.disconnect(false);                     // arrete la recherche STA, le portail (AP) reste actif
     }
     return;
   }
-  if (WiFi.softAPgetStationNum() > 0) return;     // quelqu'un utilise le portail
+  // Quelqu'un remplit la page du portail : on ne change pas de canal sous ses pieds. Un telephone
+  // simplement branche au portail (il s'y rebranche tout seul) ne bloque plus les essais.
+  if (WiFi.softAPgetStationNum() > 0 && portalUseAt && millis() - portalUseAt < 120000) return;
   if (millis() - lastTry < 30000) return;
   trying = true;
   tryStart = millis();
+  staLastReason = 0;
   WiFi.begin(staSsid.c_str(), staPass.c_str());
 }

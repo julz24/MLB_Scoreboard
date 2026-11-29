@@ -631,9 +631,14 @@ SpiRamAllocator psramAllocator;
 // ====================== LOGS (consultables via web UI) ======================
 // Buffer de logs de taille FIXE (pas de String qui grandit/retrecit sans
 // cesse -> evite une source supplementaire de fragmentation RAM interne).
+// Le journal est en memoire RTC non initialisee : il survit a un redemarrage logiciel
+// (mise a jour, bouton Redemarrer, portail) -> on voit ce qui s'est passe avant ET apres.
+// Apres une coupure de courant, son contenu est invalide : logBoot() le remet a zero.
 #define LOG_MAX 4000
-char logBuf[LOG_MAX + 1] = "";
-size_t logLen = 0;
+#define LOG_MAGIC 0x4C4F4731UL
+RTC_NOINIT_ATTR char logBuf[LOG_MAX + 1];
+RTC_NOINIT_ATTR size_t logLen;
+RTC_NOINIT_ATTR uint32_t logMagic;
 SemaphoreHandle_t logMutex = NULL;   // protege logBuf/logLen : logAdd() est appele par netTask ET par loop()
 
 void logAdd(const String& line) {
@@ -661,8 +666,17 @@ void logAdd(const String& line) {
   logBuf[logLen] = '\0';
   if (logMutex) xSemaphoreGive(logMutex);
 }
+// Au demarrage : garde le journal d'avant le redemarrage s'il est valide, puis note la cause.
+void logBoot() {
+  esp_reset_reason_t r = esp_reset_reason();
+  bool keep = logMagic == LOG_MAGIC && logLen <= LOG_MAX && r != ESP_RST_POWERON && r != ESP_RST_BROWNOUT;
+  if (!keep) { logLen = 0; logMagic = LOG_MAGIC; }
+  logBuf[logLen] = '\0';
+  logAdd("===== Demarrage " FW_VERSION " (cause " + String((int)r) + ") =====");
+}
 long tzOffsetSec = -4 * 3600;
 
+unsigned long otaRebootAt = 0;     // fin d'OTA reussie : moment du redemarrage (0 = aucun)
 volatile bool otaActive = false;   // vrai pendant une mise a jour OTA (ElegantOTA onStart/onEnd)
 
 // ---- Mise a jour depuis GitHub (t8_mise_a_jour.ino) ----

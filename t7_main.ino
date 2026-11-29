@@ -15,7 +15,7 @@ void panelsFallback(bool restart) {
   prefs.putUChar("panels", cfgPanels);
   prefs.putUChar("panFail", panFailWant);
   prefs.end();
-  if (restart) { delay(200); ESP.restart(); }
+  if (restart) { delay(200); cleanRestart(); }
 }
 
 void initPanel() {
@@ -161,6 +161,7 @@ void setup() {
   delay(300);
   dataMutex = xSemaphoreCreateMutex();
   logMutex  = xSemaphoreCreateMutex();
+  logBoot();
   loadCfg();
   initPanel();
   dma->fillScreen(0);
@@ -191,15 +192,8 @@ void setup() {
   server.on("/api/logo", handleLogo);     // logo d'une equipe (pixels du panneau) pour les tuiles
   server.on("/api/show", handleShow);     // clic sur une tuile : ce match au panneau 1 pour une etape
   server.on("/api/boards", handleBoards); // autres tableaux du reseau (decouverte mDNS)
-  server.on("/api/logs", []() {
-    // Copie sous mutex puis envoi hors mutex : netTask peut decaler logBuf a tout moment.
-    static char logCopy[LOG_MAX + 1];
-    if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
-    memcpy(logCopy, logBuf, logLen + 1);
-    if (logMutex) xSemaphoreGive(logMutex);
-    server.send(200, "text/plain", logCopy);
-  });
-  server.on("/api/reboot", []() { server.send(200, "text/plain", "reboot"); flushCfg(); delay(300); ESP.restart(); });
+  server.on("/api/logs", handleLogs);
+  server.on("/api/reboot", []() { server.send(200, "text/plain", "reboot"); flushCfg(); delay(300); cleanRestart(); });
   server.on("/api/wifi_reset", []() {
     server.send(200, "text/plain", "ok, redemarrage en mode config...");
     logAdd("Reset WiFi demande depuis la web UI (differe)");
@@ -212,10 +206,12 @@ void setup() {
   // les 30 s (TLS, ~45 Ko de RAM interne chacun) pendant que le firmware
   // (~1.3 Mo) arrive - la radio WiFi et la RAM sont partagees, l'envoi
   // ralentit/echoue. Reactive a la fin (succes ou echec).
+  ElegantOTA.setAutoReboot(false);   // redemarrage fait par loop() (cleanRestart), WiFi quitte proprement
   ElegantOTA.onStart([]() { otaActive = true; flushCfg(); logAdd("OTA: debut - fetchs et rendu suspendus"); });
   ElegantOTA.onEnd([](bool ok) {
     otaActive = false; dirty = true;
     logAdd(ok ? "OTA: termine avec succes" : "OTA: ECHEC - fetchs et rendu repris");
+    if (ok) otaRebootAt = millis() + 2000;   // laisse la reponse HTTP partir
   });
   server.begin();
 
@@ -452,6 +448,11 @@ void loop() {
   // ----- Mode normal -----
   server.handleClient();
   ElegantOTA.loop();
+  if (otaRebootAt && (long)(millis() - otaRebootAt) >= 0) {
+    logAdd("OTA: redemarrage");
+    flushCfg();
+    cleanRestart();
+  }
   if (otaActive) return;   // OTA en cours : tout le temps CPU va au serveur web (pas de rendu/animation)
 
   // Reset WiFi differe (demande depuis la web UI) : execute ici, hors
@@ -463,7 +464,7 @@ void loop() {
     flushCfg();
     clearWifi();
     delay(300);
-    ESP.restart();
+    cleanRestart();
   }
 
   if (wxSavePending) { wxSavePending = false; saveCfg(); }   // ville resolue par netTask -> NVS (un seul ecrivain : loop)

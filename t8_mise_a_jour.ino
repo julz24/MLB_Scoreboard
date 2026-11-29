@@ -195,7 +195,7 @@ void fwInstall() {
   if (ok) {
     logAdd("MAJ: " + String(fwLatest) + " installee, redemarrage");
     delay(500);
-    ESP.restart();
+    cleanRestart();
   }
   fwSetError(whyCode, why);
   fwStat = FW_AVAILABLE;                             // on peut reessayer depuis la web UI
