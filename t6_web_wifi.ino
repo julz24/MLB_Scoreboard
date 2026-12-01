@@ -437,6 +437,9 @@ void handleSet() {
     const char* fav = (t == 0) ? cfgFavTeamNHL : cfgFavTeamNFL;
     strncpy(goalReq.abbr, fav[0] ? fav : (t == 0 ? "MTL" : "KC"), 4); goalReq.abbr[4] = 0;
     goalReq.sport = (t == 0) ? 0 : 1; goalReq.kind = (t == 2) ? 1 : 0;
+    // Marqueur et pointage fictifs ; en NFL le marqueur vide affiche le surnom de l'equipe.
+    if (t == 0) { strcpy(goalReq.who, T("A. JOUEUR (12)", "A. PLAYER (12)")); snprintf(goalReq.score, sizeof(goalReq.score), "%s 3 - 2", goalReq.abbr); }
+    else { goalReq.who[0] = 0; snprintf(goalReq.score, sizeof(goalReq.score), "%s 21 - 14   Q3 4:12", goalReq.abbr); }
     goalReq.pending = true;
     logAdd(String("Test animation ") + (t == 0 ? "LNH " : "NFL ") + goalReq.abbr);
   }

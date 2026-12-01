@@ -341,6 +341,9 @@ static void espnScoreboardFilter(JsonDocument& filter) {
   cpf["team"]["id"] = true;
   cpf["id"] = true;
   cf["situation"]["possession"] = true;     // id de l'equipe qui a le ballon (present seulement en direct)
+  cf["situation"]["lastPlay"]["scoreValue"] = true;             // dernier jeu : marqueur de l'animation de touche
+  cf["situation"]["lastPlay"]["type"]["text"] = true;
+  cf["situation"]["lastPlay"]["athletesInvolved"][0]["shortName"] = true;
   JsonObject sf = cf["status"].to<JsonObject>();
   sf["displayClock"] = true;
   sf["period"] = true;
@@ -455,6 +458,19 @@ bool fetchGamesNFL() {
           int dl = favHome ? g.homeScore - prevNfl[i].hs : g.awayScore - prevNfl[i].as;
           if (dl >= 3 && (favHome ? prevNfl[i].hs : prevNfl[i].as) >= 0) {
             strncpy(goalReq.abbr, cfgFavTeamNFL, 4); goalReq.abbr[4] = 0;
+            // Marqueur : joueurs du dernier jeu s'il a donne des points (passe : le receveur, 2e joueur).
+            // Si le converti a deja ete tente, le dernier jeu n'est plus le touche -> surnom de l'equipe a la place.
+            goalReq.who[0] = 0;
+            JsonObject lp = ev["competitions"][0]["situation"]["lastPlay"];
+            JsonArray ai = lp["athletesInvolved"].as<JsonArray>();
+            if ((lp["scoreValue"] | 0) >= 3 && ai.size() > 0) {
+              int k = (strstr(lp["type"]["text"] | "", "Pass") && ai.size() > 1) ? 1 : 0;
+              strncpy(goalReq.who, ai[k]["shortName"] | "", sizeof(goalReq.who) - 1); goalReq.who[sizeof(goalReq.who) - 1] = 0;
+            }
+            int fs = favHome ? g.homeScore : g.awayScore, os = favHome ? g.awayScore : g.homeScore;
+            if (g.period >= 1 && g.period <= 4) snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s   Q%d %s",
+                                                         cfgFavTeamNFL, fs, os, favHome ? g.awayAbbr : g.homeAbbr, g.period, g.clockStr);
+            else snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s", cfgFavTeamNFL, fs, os, favHome ? g.awayAbbr : g.homeAbbr);
             goalReq.sport = 1; goalReq.kind = (dl >= 6) ? 0 : 1; goalReq.pending = true;
             logAdd("NFL: " + String(dl >= 6 ? "TOUCHE " : "PLACEMENT ") + String(cfgFavTeamNFL));
           }
@@ -506,6 +522,9 @@ bool fetchGamesNHL() {
   gf["awayTeam"]["score"] = true;
   gf["homeTeam"]["abbrev"] = true;
   gf["homeTeam"]["score"] = true;
+  gf["goals"][0]["name"]["default"] = true;   // marqueur du dernier but (animation de but)
+  gf["goals"][0]["teamAbbrev"] = true;
+  gf["goals"][0]["goalsToDate"] = true;
 
   JsonDocument doc(&psramAllocator);
   DeserializationError err = deserializeJson(doc, (char*)buf, idx,
@@ -577,6 +596,14 @@ bool fetchGamesNHL() {
         if (prevNhl[i].st == 1 && ((favHome && prevNhl[i].h >= 0 && g.homeScore > prevNhl[i].h) ||
                                    (favAway && prevNhl[i].a >= 0 && g.awayScore > prevNhl[i].a))) {
           strncpy(goalReq.abbr, cfgFavTeamNHL, 4); goalReq.abbr[4] = 0;
+          // Marqueur : dernier but du favori dans la liste du match ("N. Suzuki (12)").
+          const char* who = ""; int gtd = 0;
+          for (JsonObject gl : gm["goals"].as<JsonArray>())
+            if (strcmp(gl["teamAbbrev"] | "", cfgFavTeamNHL) == 0) { who = gl["name"]["default"] | ""; gtd = gl["goalsToDate"] | 0; }
+          if (who[0] && gtd > 0) snprintf(goalReq.who, sizeof(goalReq.who), "%s (%d)", who, gtd);
+          else { strncpy(goalReq.who, who, sizeof(goalReq.who) - 1); goalReq.who[sizeof(goalReq.who) - 1] = 0; }
+          snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s", cfgFavTeamNHL,
+                   favHome ? g.homeScore : g.awayScore, favHome ? g.awayScore : g.homeScore, favHome ? g.awayAbbr : g.homeAbbr);
           goalReq.sport = 0; goalReq.kind = 0; goalReq.pending = true;
           logAdd("NHL: BUT " + String(cfgFavTeamNHL));
         }

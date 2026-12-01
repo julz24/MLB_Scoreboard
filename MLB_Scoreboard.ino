@@ -61,6 +61,7 @@
 #include "logos_pwhl.h"        // logos PWHL 20x20 (cle = code d'equipe HockeyTech)
 #include "logos_nba.h"         // logos NBA 20x20 (cle = abreviation ESPN)
 #include "logos_ncaa.h"        // logos NCAA football 20x20 (cle = abreviation ESPN)
+#include "anim_polices.h"      // police Roboto Condensed Bold + couleurs d'equipes des animations de but/touche
 #include "logos_cfl.h"         // logos CFL 20x20 + alternatifs (cle = code du flux cfl.ca)
 #include "logos_epl.h"         // logos Premier League 20x20 + lion de la ligue (cle = abreviation ESPN)
 #include "logos_leagues_boot.h" // logos des ligues 28 px de haut - ecran de chargement
@@ -622,7 +623,7 @@ bool ncaaFetched = false;   // au moins un cycle de fetch termine (evite un "auc
 unsigned long lastFetchNCAA = 0, lastStandNCAA = 0;
 // ---- Animation de but/touche + indicateurs AN/PP (LNH) et possession (NFL) ----
 // (cfgGoalAnimNHL / cfgGoalAnimNFL sont declares plus haut, avec les autres reglages cfg*, avant loadCfg().)
-struct GoalReq { volatile bool pending; uint8_t sport; uint8_t kind; char abbr[5]; };
+struct GoalReq { volatile bool pending; uint8_t sport; uint8_t kind; char abbr[5]; char who[28]; char score[32]; };   // who = marqueur, score = pointage (fin d'animation)
 GoalReq goalReq = {false, 0, 0, ""};   // ecrit par netTask (ou la web UI), consomme par loop() ; sport 0 = LNH, 1 = NFL ; kind NFL : 0 touche, 1 placement
 // Situation de jeu LNH (derniere valeur connue par match) : pp 0 = egalite, 1 = visiteur en AN, 2 = local en AN.
 // Perime apres SIT_FRESH_MS (rien affiche plutot qu'une info fausse si le fetch du play-by-play a rate).

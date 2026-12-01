@@ -1029,112 +1029,361 @@ static void drawPossessionNFL(int px, int side) {
 }
 
 // ====================== ANIMATION PLEIN ECRAN : BUT (LNH) / TOUCHE (NFL) ======================
-// Quand le favori marque : ~6,5 s d'animation sur TOUT l'ecran (W px) aux couleurs de l'equipe -
-// fond a rayures diagonales qui defilent, flashs au debut, bordure pulsante, gros texte avec
-// contour, logo de l'equipe de chaque cote, fondu a la fin. Sans double buffer, chaque pixel est
-// calcule puis ecrit UNE seule fois par image (pas de "efface puis redessine") -> aucun
-// scintillement. Le texte est rendu dans un masque 1 bit (GFXcanvas1, 1 Ko).
-#define ANIM_MS 6500UL
+// Quand le favori marque, animation sur TOUT l'ecran (W px), police Roboto Condensed Bold (anim_polices.h).
+//  LNH (14 s) : modele du CH aux couleurs de chaque equipe - 2 cycles de 5 s (BUT puis GOAL ; GOAL deux fois
+//    en anglais) : rangees de mots qui defilent, bande qui s'ouvre, logo qui grossit, scintillement, gros mot
+//    lettre par lettre, mot geant entre deux logos ; puis 4 s de fin : marqueur | logo | pointage.
+//  NFL (16 s) : 2 cycles de 6 s - mot TOUCHE/TOUCHDOWN qui clignote puis reflet, eclatement en tranches
+//    pendant que le logo grossit, surnom de l'equipe en contour avec le logo au centre ; puis 4 s de fin :
+//    logos, marqueur, pointage. Un placement reprend la meme animation avec PLACEMENT / FIELD GOAL.
+// Chaque image est composee dans un tampon RGB565 (W x H) puis envoyee une seule fois -> aucun scintillement.
+#define ANIM_NHL_MS 14000UL
+#define ANIM_NFL_MS 16000UL
+
 struct AnimState {
   bool active;
-  unsigned long t0, lastFrame;
-  uint16_t frames;             // images dessinees (diagnostic, voir le log de fin)
-  int r, g, b;                 // couleur d'equipe (eclaircie si trop sombre)
-  const uint16_t* logo;        // logo RGB565, 0 = transparent
-  int logoSize;
-  GFXcanvas1* mask;
-  int tx0, ty0, tx1, ty1;      // boite du texte (contour compris)
+  unsigned long t0, lastFrame, dur;
+  uint16_t frames;                // images dessinees (diagnostic, voir le log de fin)
+  uint8_t sport;
+  uint16_t* fb;                   // image en cours (RGB565)
+  const uint16_t* logo; int ln;   // logo RGB565 (0 = transparent), ln x ln px
+  uint16_t bg, acc, echo, cMain[3], cBig[3], txt[2];   // LNH
+  uint16_t p, s;                  // NFL
+  char words[2][12];              // LNH : BUT / GOAL ; NFL : words[0] = mot, words[1] = surnom
+  char who[28], score[32];
+  AMask row[2], word, nick;       // masques fixes (rangees LNH, mot et surnom NFL)
+  int8_t slice[16];               // NFL : decalage de chaque tranche de 2 lignes
 };
 AnimState anim = {};
+static const uint16_t A_WHITE = 0xFFFF;
 
-// Eclaircit une couleur trop sombre pour rester visible sur un panneau LED.
-static void animBoost(uint32_t rgb, int& r, int& g, int& b) {
-  r = (rgb >> 16) & 255; g = (rgb >> 8) & 255; b = rgb & 255;
-  int lum = (r * 30 + g * 59 + b * 11) / 100;
-  if (lum < 90) {
-    int f = (90 - lum) * 256 / (255 - lum);    // part de blanc a melanger (0..256)
-    r += (255 - r) * f / 256; g += (255 - g) * f / 256; b += (255 - b) * f / 256;
+static uint16_t a565(uint32_t rgb) {
+  return ((rgb >> 8) & 0xF800) | ((rgb >> 5) & 0x07E0) | ((rgb >> 3) & 0x001F);
+}
+static int aLuma(uint32_t c) { return (((c >> 16) & 255) * 299 + ((c >> 8) & 255) * 587 + (c & 255) * 114) / 1000; }
+
+// Texte -> majuscules ASCII de la police (UTF-8 : accents retires, E accent aigu -> '^' qui porte le glyphe).
+static void aAscii(const char* in, char* out, int cap) {
+  int n = 0;
+  for (const uint8_t* s = (const uint8_t*)in; *s && n < cap - 1; s++) {
+    uint8_t c = *s;
+    if (c == 0xC3 && s[1]) {
+      uint8_t d = *++s & 0xDF;                     // 2e octet, minuscule -> majuscule (Latin-1 U+00C0..U+00FF)
+      char r = '?';
+      if (d == 0x89) r = '^';
+      else if (d >= 0x80 && d <= 0x86) r = 'A'; else if (d == 0x87) r = 'C';
+      else if (d >= 0x88 && d <= 0x8B) r = 'E'; else if (d >= 0x8C && d <= 0x8F) r = 'I';
+      else if (d == 0x91) r = 'N'; else if (d >= 0x92 && d <= 0x96) r = 'O';
+      else if (d >= 0x99 && d <= 0x9C) r = 'U'; else if (d == 0x9D || d == 0x9F) r = 'Y';
+      out[n++] = r;
+    } else if (c >= 0x80) {
+      while ((s[1] & 0xC0) == 0x80) s++;           // autre caractere multi-octets : ignore
+    } else {
+      if (c >= 'a' && c <= 'z') c -= 32;
+      if (c >= 0x20 && c <= 0x5E) out[n++] = c;
+    }
   }
+  out[n] = 0;
+}
+
+// Masque du texte s (n premiers caracteres, -1 = tous) ; le cadre est celui du texte complet + marge pad,
+// pour que les lettres revelees une a une restent a la meme place.
+static AMask aText(const GFXfont* f, const char* s, int n, int pad) {
+  int cx = 0, x0 = 9999, x1 = -9999, y0 = 9999, y1 = -9999;
+  for (const char* q = s; *q; q++) {
+    const GFXglyph& g = f->glyph[(uint8_t)*q - f->first];
+    if (g.width) {
+      x0 = min(x0, cx + g.xOffset); x1 = max(x1, cx + g.xOffset + g.width);
+      y0 = min(y0, (int)g.yOffset); y1 = max(y1, g.yOffset + g.height);
+    }
+    cx += g.xAdvance;
+  }
+  AMask m = {0, 0, nullptr};
+  if (x1 <= x0) return m;
+  m.w = x1 - x0 + 2 * pad; m.h = y1 - y0 + 2 * pad;
+  m.p = (uint8_t*)calloc(m.w * m.h, 1);
+  if (!m.p) { m.w = m.h = 0; return m; }
+  cx = 0;
+  int k = 0;
+  for (const char* q = s; *q && (n < 0 || k < n); q++, k++) {
+    const GFXglyph& g = f->glyph[(uint8_t)*q - f->first];
+    uint32_t bit = g.bitmapOffset * 8;
+    for (int y = 0; y < g.height; y++)
+      for (int x = 0; x < g.width; x++, bit++)
+        if (f->bitmap[bit >> 3] & (0x80 >> (bit & 7)))
+          m.p[(g.yOffset - y0 + pad + y) * m.w + cx + g.xOffset - x0 + pad + x] = 1;
+    cx += g.xAdvance;
+  }
+  return m;
+}
+static void aFree(AMask& m) { free(m.p); m.p = nullptr; m.w = m.h = 0; }
+
+static inline bool aGet(const AMask& m, int x, int y) {
+  return x >= 0 && y >= 0 && x < m.w && y < m.h && m.p[y * m.w + x];
+}
+// Pixel de la forme : 0 = lettre, 1 = lettre + 1 px, 2 = lettre + 2 px, 3 = bord interieur (lettre creuse),
+// 4 = contour (lettre + 1 px, interieur retire).
+static bool aShape(const AMask& m, int x, int y, int mode) {
+  if (mode == 0) return aGet(m, x, y);
+  if (mode == 1 || mode == 2) {
+    int r = mode;
+    for (int dy = -r; dy <= r; dy++) for (int dx = -r; dx <= r; dx++) if (aGet(m, x + dx, y + dy)) return true;
+    return false;
+  }
+  bool in = true;                                  // erosion 3x3
+  for (int dy = -1; dy <= 1 && in; dy++) for (int dx = -1; dx <= 1; dx++) if (!aGet(m, x + dx, y + dy)) { in = false; break; }
+  if (in) return false;
+  return mode == 3 ? aGet(m, x, y) : aShape(m, x, y, 1);
+}
+// Peint la forme du masque a (x, y) ; colonnes >= cols et lignes hors [r0, r1) ignorees.
+static void aPaint(const AMask& m, int x, int y, uint16_t c, int mode, int cols, int r0, int r1) {
+  int g = (mode == 1 || mode == 4) ? 1 : (mode == 2 ? 2 : 0);
+  for (int my = max(-g, r0); my < min(m.h + g, r1); my++) {
+    int py = y + my;
+    if (py < 0 || py >= H) continue;
+    for (int mx = -g; mx < min(m.w + g, cols); mx++) {
+      int px = x + mx;
+      if (px < 0 || px >= W) continue;
+      if (aShape(m, mx, my, mode)) anim.fb[py * W + px] = c;
+    }
+  }
+}
+// Lettre doublee : centre c[0], 1er contour c[1], 2e contour c[2] (1 px chacun).
+static void aStamp(const AMask& m, int x, int y, const uint16_t* c) {
+  aPaint(m, x, y, c[2], 2, 9999, -99, 9999); aPaint(m, x, y, c[1], 1, 9999, -99, 9999); aPaint(m, x, y, c[0], 0, 9999, -99, 9999);
+}
+// Boite des pixels allumes du masque (pour centrer sans la marge).
+static void aBox(const AMask& m, int& bx, int& by, int& bw, int& bh) {
+  int x0 = m.w, x1 = -1, y0 = m.h, y1 = -1;
+  for (int y = 0; y < m.h; y++) for (int x = 0; x < m.w; x++)
+    if (m.p[y * m.w + x]) { x0 = min(x0, x); x1 = max(x1, x); y0 = min(y0, y); y1 = max(y1, y); }
+  if (x1 < 0) { bx = by = bw = bh = 0; return; }
+  bx = x0; by = y0; bw = x1 - x0 + 1; bh = y1 - y0 + 1;
+}
+static int aTextW(const GFXfont* f, const char* s) { AMask m = aText(f, s, -1, 0); int w = m.w; aFree(m); return w; }
+// Texte centre en (cx, cy), police 11 px (8 px s'il depasse maxw), avec contour optionnel.
+static void aTextCenter(const char* s, int cx, int cy, int maxw, uint16_t c, int ring) {
+  const GFXfont* f = aTextW(&RCB11, s) <= maxw ? &RCB11 : &RCB8;
+  AMask m = aText(f, s, -1, 2);
+  if (!m.p) return;
+  int bx, by, bw, bh; aBox(m, bx, by, bw, bh);
+  int x = cx - bw / 2 - bx, y = cy - bh / 2 - by;
+  if (ring >= 0) aPaint(m, x, y, (uint16_t)ring, 1, 9999, -99, 9999);
+  aPaint(m, x, y, c, 0, 9999, -99, 9999);
+  aFree(m);
+}
+static void aFill(uint16_t c) { for (int i = 0; i < W * H; i++) anim.fb[i] = c; }
+static void aCols(int x0, int x1, uint16_t c) {
+  x0 = max(0, x0); x1 = min(W, x1);
+  for (int y = 0; y < H; y++) for (int x = x0; x < x1; x++) anim.fb[y * W + x] = c;
+}
+// Logo agrandi/reduit (plus proche voisin) a size px, centre en (cx, cy).
+static void aLogo(int size, int cx, int cy) {
+  if (!anim.logo || size < 2) return;
+  int x0 = cx - size / 2, y0 = cy - size / 2;
+  for (int y = 0; y < size; y++) {
+    int py = y0 + y; if (py < 0 || py >= H) continue;
+    const uint16_t* row = anim.logo + (y * anim.ln / size) * anim.ln;
+    for (int x = 0; x < size; x++) {
+      int px = x0 + x; if (px < 0 || px >= W) continue;
+      uint16_t v = row[x * anim.ln / size];
+      if (v) anim.fb[py * W + px] = v;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- LNH
+static void nhlBand(float k, int logo) {
+  k = k < 0 ? 0 : (k > 1 ? 1 : k);
+  int hw = 3 + (int)(k * (W / 2));
+  aCols(W / 2 - hw, W / 2 + hw, anim.bg);
+  aLogo(logo, W / 2, H / 2);
+  for (int side = -1; side <= 1; side += 2) {
+    int x = W / 2 + side * hw;
+    const int a[3] = {0, 1, 5}, b[3] = {1, 5, 6};
+    const uint16_t c[3] = {A_WHITE, anim.acc, A_WHITE};
+    for (int i = 0; i < 3; i++) {
+      if (side > 0) aCols(x + a[i], x + b[i], c[i]); else aCols(x - b[i], x - a[i], c[i]);
+    }
+  }
+}
+static void nhlRow(int wi, int y, bool outline) {
+  const AMask& m = anim.row[wi];
+  if (!m.p) return;
+  int gap = 20, x0 = (W - (3 * m.w + 2 * gap)) / 2;
+  for (int i = 0; i < 3; i++) {
+    int x = x0 + i * (m.w + gap);
+    if (outline) aPaint(m, x, y, anim.echo, 3, 9999, -99, 9999); else aStamp(m, x, y, anim.cMain);
+  }
+}
+static void nhlWord(int wi, const GFXfont* f, int n, const uint16_t* cols) {
+  char s[14]; snprintf(s, sizeof(s), "%s!", anim.words[wi]);
+  AMask m = aText(f, s, n, 3);
+  if (m.p) { aStamp(m, (W - m.w) / 2, (H - m.h) / 2, cols); aFree(m); }
+}
+static void nhlHalf(float t, int wi) {
+  int nAll = strlen(anim.words[wi]) + 1;
+  if (t < 0.3f) { aFill(0); return; }
+  if (t < 1.5f) {
+    int d = (int)((t - 0.3f) * 3);
+    nhlRow(wi, -13 + d, true);
+    if (t >= 0.5f) nhlRow(wi, 19 + d, true);
+    nhlRow(wi, 4, false);
+    if (t >= 1.2f) nhlBand((t - 1.2f) / 0.3f, 28);
+    return;
+  }
+  if (t < 2.35f) { aLogo(28 + (int)((t - 1.5f) * 10), W / 2, H / 2); return; }
+  if (t < 2.55f) {                                         // scintillement : barres de couleurs claires
+    aLogo(36, W / 2, H / 2);
+    uint32_t r = (uint32_t)(t * 100) * 2654435761u;
+    static const uint16_t gl[4] = {0xFFFF, 0xFFF4, 0xA7FF, 0xFE5F};
+    for (int i = 0; i < 14; i++) {
+      r = r * 1103515245u + 12345u; int x = W / 2 - 40 + (int)((r >> 8) % 80);
+      r = r * 1103515245u + 12345u; int w = 1 + (int)((r >> 8) % 4);
+      r = r * 1103515245u + 12345u; aCols(x, x + w, gl[(r >> 8) & 3]);
+    }
+    return;
+  }
+  if (t < 3.5f) {
+    int n = min(nAll, (int)((t - 2.55f) / 0.13f) + 1);
+    if (n >= nAll && ((int)(t * 10)) % 3 == 0) n = nAll - 1;   // le '!' clignote
+    nhlWord(wi, &RCB18, n, anim.cBig);
+    return;
+  }
+  if (t < 3.7f) { aFill(0); return; }
+  if (t < 4.1f) return;
+  int n = min(nAll, (int)((t - 4.1f) / 0.12f) + 1);
+  nhlWord(wi, &RCB22, n, anim.cMain);
+  if (t >= 4.35f) {
+    float k = min(1.0f, (t - 4.35f) / 0.25f);
+    aLogo((int)(24 * k), W / 8, H / 2);
+    aLogo((int)(24 * k), W * 7 / 8, H / 2);
+  }
+}
+static void nhlFrame(float t) {
+  aFill(anim.bg);
+  if (t < 10.0f) { int wi = t < 5.0f ? 0 : 1; nhlHalf(t - wi * 5.0f, wi); return; }
+  float tt = t - 10.0f;
+  if (tt < 0.4f) { nhlRow(0, 4, false); nhlBand(tt / 0.4f, 28); return; }
+  aLogo(28, W / 2, H / 2);
+  int zone = W / 2 - 18;
+  if (tt >= 0.4f)  aTextCenter(anim.who, zone / 2 + 2, H / 2, zone - 6, anim.txt[0], anim.txt[1]);
+  if (tt >= 0.52f) aTextCenter(anim.score, W - zone / 2 - 2, H / 2, zone - 6, anim.txt[0], anim.txt[1]);
+}
+
+// ---------------------------------------------------------------- NFL
+static void nflFrame(float t) {
+  aFill(0);
+  if (t >= 12.0f) {                                         // fin : logos, marqueur, pointage
+    aLogo(26, 16, H / 2); aLogo(26, W - 16, H / 2);
+    aTextCenter(anim.who, W / 2, 8, W - 66, anim.s, -1);
+    AMask m = aText(&RCB8, anim.score, -1, 2);
+    if (m.p) { int bx, by, bw, bh; aBox(m, bx, by, bw, bh); aPaint(m, W / 2 - bw / 2 - bx, 24 - bh / 2 - by, A_WHITE, 0, 9999, -99, 9999); aFree(m); }
+    return;
+  }
+  float c = fmodf(t, 6.0f);
+  const AMask& m = anim.word;
+  if (!m.p) return;
+  int wx = (W - m.w) / 2, wy = (H - m.h) / 2;
+  if (c < 0.6f) { aPaint(m, wx, wy, ((int)(c * 10)) % 2 == 0 ? A_WHITE : anim.p, 0, 9999, -99, 9999); return; }
+  if (c < 2.2f) {                                           // reflet blanc en diagonale
+    aPaint(m, wx, wy, anim.p, 0, 9999, -99, 9999);
+    int sx = (int)((c - 0.6f) / 1.6f * (W + 40)) - 20;
+    for (int yy = 0; yy < m.h; yy++) {
+      int py = wy + yy; if (py < 0 || py >= H) continue;
+      int cx = sx + (m.h - yy) / 2;
+      for (int px = cx - 2; px <= cx + 2; px++)
+        if (px >= 0 && px < W && aGet(m, px - wx, yy)) anim.fb[py * W + px] = A_WHITE;
+    }
+    return;
+  }
+  if (c < 3.3f) {                                           // eclatement en tranches + logo qui grossit
+    float k = (c - 2.2f) / 1.1f;
+    for (int i = 0; i < H / 2 && i < 16; i++) {
+      int y = i * 2;
+      aPaint(m, wx + (int)(anim.slice[i] * k * 2), wy, anim.p, 0, 9999, y - wy, y - wy + 2);
+    }
+    aLogo(10 + (int)(12 * min(1.0f, k * 1.4f)), W / 2, H / 2);
+    return;
+  }
+  const AMask& n = anim.nick;                               // surnom en contour, logo au centre
+  if (n.p) {
+    int show = min((int)n.w, (int)(n.w * (c - 3.3f) / 0.7f));
+    aPaint(n, (W - n.w) / 2, (H - n.h) / 2, anim.s, 4, show, -99, 9999);
+  }
+  aLogo(26, W / 2, H / 2);
+  if (c > 6.0f - 0.15f) aFill(0);
+}
+
+// ---------------------------------------------------------------- demarrage / boucle
+static void animFreeAll() {
+  aFree(anim.row[0]); aFree(anim.row[1]); aFree(anim.word); aFree(anim.nick);
+  free(anim.fb); anim.fb = nullptr;
 }
 
 static void animStart() {
   const char* ab = goalReq.abbr;
-  uint32_t rgb; const char* txt; const uint16_t* logo; int ls;
-  if (goalReq.sport == 0) {
-    rgb = nhlTeamRGB(ab);
-    txt = T("BUT!", "GOAL!");
-    logo = nhlLogoForDisplay(ab); ls = NHL_LOGO_W;
+  animFreeAll();
+  anim.fb = (uint16_t*)malloc(W * H * 2);
+  if (!anim.fb) { logAdd("Animation : plus de RAM"); return; }   // on saute l'animation
+  anim.sport = goalReq.sport;
+  aAscii(goalReq.who, anim.who, sizeof(anim.who));
+  aAscii(goalReq.score, anim.score, sizeof(anim.score));
+  if (anim.sport == 0) {
+    anim.logo = nhlLogoForDisplay(ab); anim.ln = NHL_LOGO_W;
+    uint32_t bg = nhlTeamRGB(ab), acc = 0;
+    bool found = false;
+    for (auto& e : ANIM_NHL_COL) if (strcmp(e.a, ab) == 0) { bg = e.bg; acc = e.acc; found = true; }
+    if (!found) acc = ((bg >> 16 & 255) * 35 / 100) << 16 | ((bg >> 8 & 255) * 35 / 100) << 8 | ((bg & 255) * 35 / 100);
+    uint32_t e = 0;
+    for (int sh = 0; sh <= 16; sh += 8) e |= (uint32_t)min(255, (int)((bg >> sh) & 255) + 50) << sh;
+    anim.bg = a565(bg); anim.acc = a565(acc); anim.echo = a565(e);
+    bool light = aLuma(bg) > 140;
+    uint16_t A = anim.acc, Wt = A_WHITE;
+    uint16_t cm[3] = {light ? A : Wt, light ? Wt : A, light ? A : Wt};
+    uint16_t cb[3] = {light ? Wt : A, light ? A : Wt, light ? Wt : A};
+    memcpy(anim.cMain, cm, sizeof(cm)); memcpy(anim.cBig, cb, sizeof(cb));
+    anim.txt[0] = light ? A : Wt; anim.txt[1] = light ? Wt : A;
+    strcpy(anim.words[0], cfgLang == 0 ? "BUT" : "GOAL"); strcpy(anim.words[1], "GOAL");
+    for (int i = 0; i < 2; i++) { char s[14]; snprintf(s, sizeof(s), "%s!", anim.words[i]); anim.row[i] = aText(&RCB13, s, -1, 3); }
+    if (!anim.who[0]) snprintf(anim.who, sizeof(anim.who), "%s!", anim.words[0]);
+    anim.dur = ANIM_NHL_MS;
   } else {
-    rgb = nflTeamRGB(ab);
-    txt = goalReq.kind == 0 ? T("TOUCHE!", "TOUCHDOWN!") : T("PLACEMENT", "FIELD GOAL");
-    logo = nflLogoByAbbrev(ab); ls = NFL_LOGO_W;
+    anim.logo = nflLogoByAbbrev(ab); anim.ln = NFL_LOGO_W;
+    uint32_t p = nflTeamRGB(ab), s = 0xFFFFFF; const char* nick = ab;
+    for (auto& e : ANIM_NFL_COL) if (strcmp(e.a, ab) == 0) { p = e.p; s = e.s; nick = e.nick; }
+    anim.p = a565(p); anim.s = a565(s);
+    const char* w = goalReq.kind == 0 ? (cfgLang == 0 ? "TOUCH^" : "TOUCHDOWN") : (cfgLang == 0 ? "PLACEMENT" : "FIELD GOAL");
+    anim.word = aText(aTextW(&RCB22, w) <= W - 16 ? &RCB22 : &RCB18, w, -1, 0);
+    int bx, by, bw, bh; aBox(anim.word, bx, by, bw, bh);     // cadre = lettres seulement (comme crop())
+    if (anim.word.p && (bx || by || bw != anim.word.w)) {
+      AMask c = {(int16_t)bw, (int16_t)bh, (uint8_t*)calloc(bw * bh, 1)};
+      if (c.p) for (int y = 0; y < bh; y++) memcpy(c.p + y * bw, anim.word.p + (y + by) * anim.word.w + bx, bw);
+      aFree(anim.word); anim.word = c;
+    }
+    anim.nick = aText(aTextW(&RCB22, nick) <= W - 20 ? &RCB22 : &RCB18, nick, -1, 2);
+    uint32_t r = 0;
+    for (const char* q = ab; *q; q++) r = r * 31 + *q;
+    for (int i = 0; i < 16; i++) {
+      r = r * 1103515245u + 12345u; int v = 3 + (int)((r >> 8) % 18);
+      r = r * 1103515245u + 12345u; anim.slice[i] = ((r >> 8) & 1) ? v : -v;
+    }
+    if (!anim.who[0]) strncpy(anim.who, nick, sizeof(anim.who) - 1);
+    anim.dur = ANIM_NFL_MS;
   }
-  animBoost(rgb, anim.r, anim.g, anim.b);
-  anim.logo = logo; anim.logoSize = ls;
-  anim.mask = new GFXcanvas1(W, H);
-  if (!anim.mask) return;                      // plus de RAM : on saute l'animation
-  anim.mask->fillScreen(0);
-  anim.mask->setTextWrap(false);
-  // Police x3 (18 x 24 px par caractere) ; plus petite si le texte et les deux logos ne tiennent pas
-  // (tableau de 2-3 panneaux).
-  int sz = 3, tw;
-  for (;; sz--) { tw = (int)strlen(txt) * 6 * sz - sz; if (sz == 1 || tw + 2 * (ls + 6) <= W) break; }
-  anim.mask->setTextSize(sz);
-  anim.mask->setTextColor(1);
-  int x0 = (W - tw) / 2, y0 = (H - 8 * sz) / 2;
-  anim.mask->setCursor(x0, y0);
-  anim.mask->print(txt);
-  anim.tx0 = x0 - 2; anim.tx1 = x0 + tw + 1; anim.ty0 = y0 - 2; anim.ty1 = y0 + 8 * sz + 1;
   anim.t0 = millis(); anim.lastFrame = 0; anim.frames = 0; anim.active = true;
-  logAdd(String("Animation ") + txt + " " + ab + " : debut");
+  logAdd(String("Animation ") + (anim.sport == 0 ? "but " : "touche ") + ab + " : debut (" + anim.who + ")");
 }
 
 static void animDrawFrame(unsigned long el) {
-  // fondu de sortie sur les 700 dernieres ms
-  int fade = (el + 700 > ANIM_MS) ? (int)((ANIM_MS - el) * 256 / 700) : 256;
-  if (fade < 0) fade = 0;
-  bool strobe = (el < 1800) && ((el / 150) % 2 == 0);          // flashs au debut
-  int base = strobe ? 100 : (46 + (int)((sinf(el / 260.0f) + 1.0f) * 9.0f));   // % de la couleur d'equipe dans le fond
-  int phase = (int)(el / 10);                                   // vitesse de defilement des rayures
-  bool pulse = ((el / 200) % 2) == 0;
-  int ls = anim.logoSize;
-  int lyTop = (H - ls) / 2;
-  int lxL = 2, lxR = W - ls - 2;
-
-  // Ordre de balayage des panneaux 1/16 : les lignes y et y+16 s'allument ensemble, on dessine donc
+  float t = el / 1000.0f;
+  if (anim.sport == 0) nhlFrame(t); else nflFrame(t);
+  // Ordre de balayage des panneaux 1/16 : les lignes y et y+16 s'allument ensemble, on envoie donc
   // chaque paire (y, y+16) a la suite pour que les deux moities de l'ecran changent en meme temps.
   for (int yi = 0; yi < H; yi++) {
     int y = (yi >> 1) + ((yi & 1) ? H / 2 : 0);
-    for (int x = 0; x < W; x++) {
-      int lvl;
-      int d = (x + 2 * y - phase) & 31;
-      lvl = base * (d < 16 ? 100 : 55) / 100;
-      int pr = anim.r * lvl / 100, pg = anim.g * lvl / 100, pb = anim.b * lvl / 100;
-
-      // bordure pulsante (couleur d'equipe pleine / blanc)
-      if (x < 2 || x >= W - 2 || y < 2 || y >= H - 2) {
-        if (pulse) { pr = anim.r; pg = anim.g; pb = anim.b; } else { pr = pg = pb = 255; }
-      }
-
-      // logos (le pixel noir est transparent)
-      if (anim.logo && y >= lyTop && y < lyTop + ls) {
-        int lx = (x >= lxL && x < lxL + ls) ? x - lxL : ((x >= lxR && x < lxR + ls) ? x - lxR : -1);
-        if (lx >= 0) {
-          uint16_t p = anim.logo[(y - lyTop) * ls + lx];
-          if (p) { pr = ((p >> 11) & 31) << 3; pg = ((p >> 5) & 63) << 2; pb = (p & 31) << 3; }
-        }
-      }
-
-      // texte blanc avec contour noir
-      if (x >= anim.tx0 && x <= anim.tx1 && y >= anim.ty0 && y <= anim.ty1) {
-        if (anim.mask->getPixel(x, y)) { pr = pg = pb = 255; }
-        else if (anim.mask->getPixel(x - 1, y) || anim.mask->getPixel(x + 1, y) ||
-                 anim.mask->getPixel(x, y - 1) || anim.mask->getPixel(x, y + 1)) { pr = pg = pb = 0; }
-      }
-
-      pr = pr * fade >> 8; pg = pg * fade >> 8; pb = pb * fade >> 8;
-      dma->drawPixel(x, y, dma->color565(pr, pg, pb));
-    }
+    const uint16_t* row = anim.fb + y * W;
+    for (int x = 0; x < W; x++) dma->drawPixel(x, y, row[x]);
   }
 }
 
@@ -1148,10 +1397,10 @@ static bool animTick(unsigned long now) {
   }
   if (!anim.active) return false;
   unsigned long el = now - anim.t0;
-  if (el >= ANIM_MS) {
+  if (el >= anim.dur) {
     logAdd("Animation : fin (" + String(anim.frames) + " images en " + String(el) + " ms)");
     anim.active = false;
-    delete anim.mask; anim.mask = nullptr;
+    animFreeAll();
     dirty = true;                               // retour a l'affichage normal (nouveau score compris)
     return false;
   }
