@@ -43,6 +43,7 @@
 #include <ESPmDNS.h>
 #include <ElegantOTA.h>
 #include <Update.h>             // mise a jour depuis GitHub (t8_mise_a_jour.ino)
+#include <esp_image_format.h>   // diagnostic des refus de mise a jour (esp_image_verify)
 #include <esp_ota_ops.h>        // taille de la partition du firmware (installation USB requise ?)
 #include <mbedtls/sha256.h>     // controle SHA-256 du firmware telecharge
 #include "miniz.h"              // decompresseur deflate de la ROM ESP32 (reponses gzip, voir gzipReceive)

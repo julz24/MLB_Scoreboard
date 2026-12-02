@@ -120,6 +120,35 @@ void fwLogUpdateErr() {
          ", memoire " + String(ESP.getFreeHeap()) + " / bloc " + String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)));
 }
 
+// 5.0.5 : diagnostic de "firmware refuse" (Update 9 = esp_ota_set_boot_partition refuse) GARDE en memoire
+// permanente : le refus disparait au redemarrage et le journal en RAM avec lui. On refait nous-memes la
+// verification de l'image (esp_image_verify) et l'activation, codes ESP-IDF au journal ; si l'activation
+// passe au 2e essai, la mise a jour est bonne (ESP-IDF a lui-meme valide l'image).
+static bool fwRetryActivate() {
+  const esp_partition_t* nxt = esp_ota_get_next_update_partition(NULL);
+  if (!nxt) return false;
+  esp_partition_pos_t pos = {nxt->address, nxt->size};
+  esp_image_metadata_t md;
+  esp_err_t ev = esp_image_verify(ESP_IMAGE_VERIFY, &pos, &md);
+  esp_err_t eb = esp_ota_set_boot_partition(nxt);
+  String d = "MAJ diag " + String(fwLatest) + " : verif image " + esp_err_to_name(ev) + ", activation " + esp_err_to_name(eb) +
+             ", RAM interne " + String(heap_caps_get_free_size(MALLOC_CAP_INTERNAL)) + " / bloc " +
+             String(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)) + ", PSRAM bloc " +
+             String(heap_caps_get_largest_free_block(MALLOC_CAP_SPIRAM)) + ", depuis " + String(millis() / 60000UL) + " min";
+  logAdd(d);
+  Preferences p;
+  if (p.begin("diag", false)) { p.putString("maj", d); p.end(); }
+  return eb == ESP_OK;
+}
+// Au demarrage : diagnostic d'un refus d'avant le redemarrage (une seule fois).
+void fwDiagBoot() {
+  Preferences p;
+  if (!p.begin("diag", false)) return;
+  String d = p.getString("maj", "");
+  if (d.length()) { logAdd("Avant redemarrage : " + d); p.remove("maj"); }
+  p.end();
+}
+
 // Telecharge et installe fwUrl. Ne revient pas en cas de succes (redemarrage).
 void fwInstall() {
   if (fwStat != FW_AVAILABLE || !fwUrl[0]) return;
@@ -209,8 +238,12 @@ void fwInstall() {
   // occupes, plus gros bloc ~34 Ko), l'activation echouait (Update 9) alors que le meme fichier passait par
   // la page OTA (sans TLS).
   if (readyToEnd) {
-    if (!Update.end(false)) { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; fwLogUpdateErr(); Update.abort(); }
-    else ok = true;
+    if (Update.end(false)) ok = true;
+    else {
+      fwLogUpdateErr();
+      if (fwRetryActivate()) { ok = true; logAdd("MAJ: activation reussie au 2e essai"); }
+      else { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; Update.abort(); }
+    }
   }
 
   if (ok) {

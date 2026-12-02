@@ -163,6 +163,7 @@ void setup() {
   dataMutex = xSemaphoreCreateMutex();
   logMutex  = xSemaphoreCreateMutex();
   logBoot();
+  fwDiagBoot();   // refus de mise a jour d'avant le redemarrage, s'il y en a un
   loadCfg();
   initPanel();
   dma->fillScreen(0);
