@@ -134,7 +134,7 @@ void fwInstall() {
   client.setTimeout(20000);
   client.setHandshakeTimeout(15);
   HTTPClient https;
-  bool ok = false;
+  bool ok = false, readyToEnd = false;   // readyToEnd : telechargement complet et SHA bonne, reste a valider (Update.end)
   const char* why = "echec inconnu";
   uint8_t whyCode = FW_E_INVALID;
   // GitHub redirige le telechargement vers son stockage (autre serveur). Les redirections sont
@@ -197,15 +197,21 @@ void fwInstall() {
       if (writeErr) { why = "erreur d'ecriture en flash"; whyCode = FW_E_WRITE; fwLogUpdateErr(); }
       else if (got != len) { why = "telechargement interrompu"; whyCode = FW_E_INTERRUPTED; }
       else if (strcasecmp(hex, fwSha) != 0) { why = "somme SHA-256 differente"; whyCode = FW_E_CHECKSUM; }
-      else if (!Update.end(false)) { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; fwLogUpdateErr(); }
-      else ok = true;
-      if (!ok) Update.abort();
+      else readyToEnd = true;
+      if (!readyToEnd) Update.abort();
     }
     https.end();
   } else {
     why = "adresse de telechargement invalide"; whyCode = FW_E_BAD_URL;
   }
   client.stop();
+  // 5.0.3 : validation APRES la fermeture de la connexion TLS. Faite pendant le TLS (~40 Ko de RAM interne
+  // occupes, plus gros bloc ~34 Ko), l'activation echouait (Update 9) alors que le meme fichier passait par
+  // la page OTA (sans TLS).
+  if (readyToEnd) {
+    if (!Update.end(false)) { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; fwLogUpdateErr(); Update.abort(); }
+    else ok = true;
+  }
 
   if (ok) {
     logAdd("MAJ: " + String(fwLatest) + " installee, redemarrage");
