@@ -629,6 +629,7 @@ GoalReq goalReq = {false, 0, 0, ""};
 // ---- Matchs a venir (t9_matchs_a_venir.ino) : ecrits par netTask sous dataMutex ----
 // (types NextFav / UpGame / UpDay dans a_venir.h : l'IDE Arduino genere les prototypes avant les structures du .ino)
 NextFav nextFav[NSPORT];
+NextFav nextNcaa[7];                               // NCAA : prochain match de chaque favori (5.0.2)
 UpDay upDay[NSPORT];
 long dayReadDay[NSPORT];                           // jour sportif dont les matchs ont ete lus (0 = pas encore)   // ecrit par netTask (ou la web UI), consomme par loop() ; sport 0 = LNH, 1 = NFL ; kind NFL : 0 touche, 1 placement
 // Situation de jeu LNH (derniere valeur connue par match) : pp 0 = egalite, 1 = visiteur en AN, 2 = local en AN.

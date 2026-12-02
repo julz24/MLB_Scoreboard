@@ -66,8 +66,7 @@ static bool upFavFor(int k, char* team, bool& plays) {
     case 1: if (cfgFavTeam) snprintf(team, 6, "%d", cfgFavTeam); plays = favIdx >= 0; break;
     case 2: strlcpy(team, cfgFavTeamNFL, 6);  plays = favIdxNFL >= 0;  break;
     case 3: strlcpy(team, cfgFavTeamNBA, 6);  plays = favIdxNBA >= 0;  break;
-    case 4: for (int f = 0; f < 7; f++) if (ncaaFavActive(f) && favListNCAA[f] < 0) { strlcpy(team, cfgFavNCAA[f], 6); break; }
-            break;
+    case 4: break;                                              // NCAA : un prochain match par favori (nextNcaa, upNcaaStep)
     case 5: strlcpy(team, cfgFavTeamPWHL, 6); plays = favIdxPWHL >= 0; break;
     case 6: strlcpy(team, cfgFavTeamCFL, 6);  plays = favIdxCFL >= 0;  break;
     case 7: strlcpy(team, cfgFavTeamEPL, 6);  plays = favIdxEPL >= 0;  break;
@@ -76,7 +75,15 @@ static bool upFavFor(int k, char* team, bool& plays) {
 }
 
 // Tuile "prochain match" a montrer pour la ligue k (favori choisi, pas de match aujourd'hui, prochain match connu).
+// NCAA (5.0.2) : favoris actifs sans match aujourd'hui dont le prochain match est connu (out = leurs numeros).
+int ncaaLaterList(int* out) {
+  int n = 0; time_t now = time(nullptr);
+  for (int f = 0; f < 7; f++)
+    if (ncaaFavActive(f) && favListNCAA[f] < 0 && nextNcaa[f].start > now && strcmp(nextNcaa[f].team, cfgFavNCAA[f]) == 0) out[n++] = f;
+  return n;
+}
 bool favLaterOn(int k) {
+  if (k == 4) { int L[7]; return ncaaLaterList(L) > 0; }
   if (k < 0 || k >= NSPORT || nextFav[k].start <= time(nullptr)) return false;
   char team[6]; bool plays;
   return upFavFor(k, team, plays) && !plays && strcmp(team, nextFav[k].team) == 0;
@@ -336,6 +343,40 @@ void upFromCfl(JsonArray rounds) {
   upFavDay[6] = upDayDay[6] = today;
 }
 
+// NCAA : prochain match de CHAQUE favori actif sans match aujourd'hui (une lecture au plus). true = une lecture faite.
+static unsigned long upNcAt[7], upNcTry[7];
+static bool upNcOk[7];
+static long upNcDay[7];
+static bool upNcaaStep(unsigned long now, time_t tnow, long today) {
+  for (int f = 0; f < 7; f++) {
+    char t[6];
+    xSemaphoreTake(dataMutex, portMAX_DELAY);
+    bool act = ncaaFavActive(f) && favListNCAA[f] < 0;
+    strlcpy(t, cfgFavNCAA[f], sizeof(t));
+    bool ch = strcmp(t, nextNcaa[f].team) != 0;
+    time_t kept = nextNcaa[f].start;
+    if (!act || ch) { strlcpy(nextNcaa[f].team, t, sizeof(nextNcaa[f].team)); nextNcaa[f].start = 0; if (kept) dirty = true; }
+    xSemaphoreGive(dataMutex);
+    if (!act) continue;
+    unsigned long g = upNcOk[f] ? 60000UL : UP_RETRY_MS;
+    bool due = ch || (long)(now - upNcAt[f]) >= 0 || ((upNcDay[f] != today || (kept && kept <= tnow)) && now - upNcTry[f] >= g);
+    if (!due) continue;
+    time_t best = 0;
+    bool ok = upFavESPN(4, t, best);
+    upNcTry[f] = millis(); upNcOk[f] = ok;
+    upNcAt[f] = millis() + (ok ? UP_OK_MS : UP_RETRY_MS);
+    if (ok) {
+      upNcDay[f] = today;
+      xSemaphoreTake(dataMutex, portMAX_DELAY);
+      strlcpy(nextNcaa[f].team, t, sizeof(nextNcaa[f].team)); nextNcaa[f].start = best; dirty = true;
+      xSemaphoreGive(dataMutex);
+    }
+    logAdd("A venir NCAA " + String(t) + ": " + (ok ? (best ? "prochain match trouve" : "aucun prochain match") : "echec"));
+    return true;
+  }
+  return false;
+}
+
 // ---------------------------------------------------------------- ordonnanceur (netTask, chaque seconde)
 void upcomingStep(unsigned long now) {
   if (upLastNet && now - upLastNet < UP_GAP_MS) return;
@@ -357,6 +398,7 @@ void upcomingStep(unsigned long now) {
     if (cnt > 0 && upDay[k].n) upDay[k].n = 0;                   // la ligue joue aujourd'hui : la page montre ses matchs
     xSemaphoreGive(dataMutex);
     if (k == 6) continue;                                       // LCF : calcule par fetchGamesCFL()
+    if (k == 4 && upNcaaStep(now, tnow, today)) { upRot = (k + 1) % NSPORT; upLastNet = millis(); return; }
     unsigned long gF = upFavOk[k] ? 60000UL : UP_RETRY_MS, gD = upDayOk[k] ? 60000UL : UP_RETRY_MS;
     bool favDue = has && !plays &&
                   (favChanged || (long)(now - upFavAt[k]) >= 0 ||

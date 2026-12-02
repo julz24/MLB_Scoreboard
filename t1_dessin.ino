@@ -1795,7 +1795,12 @@ static void flText(int px, const char* s, int y, uint16_t col) {
   dma->setFont(nullptr);
 }
 void drawFavLater(int k, int px) {
-  const char* t = nextFav[k].team;
+  NextFav nf = nextFav[k];
+  if (k == 4) {                                              // NCAA : les favoris a tour de role (une tuile par etape ou elle s'affiche)
+    int L[7], n = ncaaLaterList(L);
+    if (n) nf = nextNcaa[L[(combinedStandRot / 2) % n]];
+  }
+  const char* t = nf.team;
   switch (k) {                                               // meme logo et meme place que "aucun match"
     case 0: drawLogoNHL(px + 1, 2, nhlLogoForDisplay(t)); break;
     case 1: drawLogo(px + 7, 8, mlbLogoById(atoi(t))); break;
@@ -1808,7 +1813,7 @@ void drawFavLater(int k, int px) {
   }
   static const char* const JF[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
   static const char* const JE[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
-  time_t st = nextFav[k].start, now = time(nullptr);
+  time_t st = nf.start, now = time(nullptr);
   struct tm d, n; localtime_r(&st, &d); localtime_r(&now, &n);
   long dd = nflDaysFromCivil(d.tm_year + 1900, d.tm_mon + 1, d.tm_mday) - nflDaysFromCivil(n.tm_year + 1900, n.tm_mon + 1, n.tm_mday);
   char hm[6]; snprintf(hm, sizeof(hm), "%02d:%02d", d.tm_hour, d.tm_min);
