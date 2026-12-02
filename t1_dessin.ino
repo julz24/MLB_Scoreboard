@@ -748,7 +748,11 @@ int drawStandingsCombined(int px, int offset) {
   int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
   int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
   int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl;
-  if (total == 0) { drawEmptySlot(px, "-"); return 0; }
+  if (total == 0) {                         // 4.2.0 : rien a montrer -> la meteo (une fois), plutot que "aucun match"
+    if (wxPanelCount == 0 && !cfgForceWeather) { drawWeatherClock(px); wxPanels[wxPanelCount++] = px; }
+    else drawEmptySlot(px, "-");
+    return 0;
+  }
   int idx = (combinedStandRot + offset) % total;
   int skipped = 0;
   for (int t = 0; t < total; t++) {          // saute ce qui est deja a l'ecran
@@ -1755,6 +1759,71 @@ void drawNoGameNCAA(int px, int favSlot) {
   const bool hasFav = (favSlot >= 0 && favSlot < 7 && cfgFavNCAA[favSlot][0] != 0);
   drawTeamLogoNFL(px + 5, 6, hasFav ? ncaaLogo(cfgFavNCAA[favSlot]) : LOGO_NCAA_NCAA);
   drawNoGameText(px);
+}
+
+// ====================== PROCHAIN MATCH DU FAVORI (64x32) ======================
+// Favori sans match aujourd'hui (4.2.0, comme le Pi 1.5.2) : son logo a gauche, a la place de "aucun match" ;
+// a droite la date en blanc ("DEMAIN", sinon "SAM" / "5/12" sur 2 lignes ; anglais "SAT" / "12/5") et l'heure locale en gris.
+// Police 5x7 du panneau ; TomThumb si le texte depasse la zone de 35 px. Accents dessines a la main :
+// \x01 = E accent aigu, \x02 = U accent circonflexe.
+#define FL_X0 29                       // zone texte : px+29 .. px+63
+#define FL_W  35
+static void flText(int px, const char* s, int y, uint16_t col) {
+  int n = strlen(s), w = 6 * n - 1;
+  dma->setTextColor(col);
+  if (w <= FL_W) {
+    int x = px + FL_X0 + (FL_W - w) / 2;
+    dma->setFont(nullptr); dma->setTextSize(1);
+    for (int i = 0; i < n; i++) {
+      char c = s[i];
+      dma->setCursor(x + 6 * i, y);
+      dma->print(c == '\x01' ? 'E' : c == '\x02' ? 'U' : c);
+      int ax = x + 6 * i;
+      if (c == '\x01') { dma->drawPixel(ax + 2, y - 1, col); dma->drawPixel(ax + 3, y - 2, col); }
+      if (c == '\x02') { dma->drawPixel(ax + 1, y - 1, col); dma->drawPixel(ax + 2, y - 2, col); dma->drawPixel(ax + 3, y - 1, col); }
+    }
+    return;
+  }
+  char t[16]; int k = 0;                                     // petite police : sans accents
+  for (int i = 0; i < n && k < 15; i++) t[k++] = s[i] == '\x01' ? 'E' : s[i] == '\x02' ? 'U' : s[i];
+  t[k] = 0;
+  dma->setFont(&TomThumb);
+  int16_t bx, by; uint16_t bw, bh;
+  dma->getTextBounds(t, 0, 0, &bx, &by, &bw, &bh);
+  dma->setCursor(px + FL_X0 + (FL_W - (int)bw) / 2 - bx, y + 6);
+  dma->print(t);
+  dma->setFont(nullptr);
+}
+void drawFavLater(int k, int px) {
+  const char* t = nextFav[k].team;
+  switch (k) {                                               // meme logo et meme place que "aucun match"
+    case 0: drawLogoNHL(px + 1, 2, nhlLogoForDisplay(t)); break;
+    case 1: drawLogo(px + 7, 8, mlbLogoById(atoi(t))); break;
+    case 2: drawTeamLogoNFL(px + 5, 6, nflLogoByAbbrev(t)); break;
+    case 3: drawTeamLogoNFL(px + 5, 6, nbaLogoByAbbrev(t)); break;
+    case 4: drawTeamLogoNFL(px + 5, 6, ncaaLogo(t)); break;
+    case 5: { const uint16_t* lg = pwhlLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t); } break;
+    case 6: drawTeamLogoNFL(px + 5, 6, cflLogo(t)); break;
+    case 7: drawTeamLogoNFL(px + 5, 6, eplLogo(t)); break;
+  }
+  static const char* const JF[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
+  static const char* const JE[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  time_t st = nextFav[k].start, now = time(nullptr);
+  struct tm d, n; localtime_r(&st, &d); localtime_r(&now, &n);
+  long dd = nflDaysFromCivil(d.tm_year + 1900, d.tm_mon + 1, d.tm_mday) - nflDaysFromCivil(n.tm_year + 1900, n.tm_mon + 1, n.tm_mday);
+  char hm[6]; snprintf(hm, sizeof(hm), "%02d:%02d", d.tm_hour, d.tm_min);
+  uint16_t white = C(255, 255, 255), grey = C(130, 130, 130);
+  if (dd <= 1) {                                             // "DEMAIN" (ou "AUJ." s'il commence plus tard aujourd'hui)
+    flText(px, dd <= 0 ? T("AUJ.", "TODAY") : T("DEMAIN", "TOMORROW"), 7, white);
+    flText(px, hm, 18, grey);
+  } else {
+    char l2[12];
+    if (cfgLang == 0) snprintf(l2, sizeof(l2), "%d/%d", d.tm_mday, d.tm_mon + 1);   // jour/mois (option B choisie par Julien)
+    else              snprintf(l2, sizeof(l2), "%d/%d", d.tm_mon + 1, d.tm_mday);
+    flText(px, cfgLang == 0 ? JF[d.tm_wday] : JE[d.tm_wday], 2, white);
+    flText(px, l2, 12, white);
+    flText(px, hm, 23, grey);
+  }
 }
 
 // ====================== HORLOGE + METEO (panneau droit) ======================

@@ -68,6 +68,7 @@ static int sportGameList(int k, int* out, int& pinned) {
 // Vrai si le sport a quelque chose a montrer : un match, ou un classement pret et active.
 static bool sportHasContent(int k) {
   int L[48], pinned = 0;
+  if (favLaterOn(k)) return true;                             // 4.2.0 : prochain match du favori
   switch (k) {
     case 0: return favIdxNHL >= 0 || rotCountNHL > 0 || (cfgShowStandNHL && standValidNHL);
     case 1: return favIdx >= 0    || rotCount > 0    || (cfgShowStandMLB && standValid);
@@ -102,6 +103,10 @@ static int newPrimaryPos(int rb, int n, int pinned) {
 static void drawNewPrimary(int k, int px) {
   int L[48], pinned = 0;
   int n = sportGameList(k, L, pinned);
+  // 4.2.0 : favori sans match aujourd'hui -> son prochain match, en alternance avec les autres matchs / le classement
+  bool stand = (k == 3 && cfgShowStandNBA && standValidNBA) || (k == 4 && cfgShowStandNCAA && rankValidNCAA) ||
+               (k == 6 && cfgShowStandCFL && standValidCFL) || (k == 7 && cfgShowStandEPL && standValidEPL);
+  if (pinned == 0 && favLaterNow(k, n > 0 || stand)) { drawFavLater(k, px); return; }
   if (n > 0) {
     int rb = sportRotBase(k);
     drawNewGame(k, px, L[newPrimaryPos(rb, n, pinned)]);
@@ -157,7 +162,16 @@ static bool drawNewExtra(int k, int px, int e) {
 }
 
 // Panneau principal d'UN sport (px = position). wide = favori NHL en direct (2 panneaux).
+// 4.2.0 : favori LNH / MLB / NFL sans match aujourd'hui : son prochain match sur le panneau principal,
+// une etape sur deux s'il y a aussi d'autres matchs ou le classement a montrer.
+static bool favLaterPrimary(int k) {
+  if (k == 0) return favIdxNHL < 0 && favLaterNow(0, rotCountNHL > 0 || (cfgShowStandNHL && standValidNHL));
+  if (k == 1) return favIdx < 0    && favLaterNow(1, rotCount > 0    || (cfgShowStandMLB && standValid));
+  if (k == 2) return favIdxNFL < 0 && favLaterNow(2, rotCountNFL > 0 || (cfgShowStandNFL && standValidNFL));
+  return false;
+}
 static void drawSportPrimary(int k, int px, bool wide) {
+  if (k <= 2 && favLaterPrimary(k)) { drawFavLater(k, px); return; }
   if (k == 0) {                                               // NHL
     GameNHL* gNhl = nullptr;
     if (favIdxNHL >= 0) gNhl = &gamesNHL[favIdxNHL];
@@ -304,7 +318,7 @@ void renderUnified() {
   if (pinAt[0] >= 0) {
     int p = pinAt[0];
     int gi = (fSp == 0) ? forcedIdx() : (favIdxNHL >= 0 ? favIdxNHL : (rotCountNHL > 0 ? rotListNHL[rotBaseNHL % rotCountNHL] : -1));
-    bool live = gi >= 0 && gi < gameCountNHL && gamesNHL[gi].state == 1;
+    bool live = gi >= 0 && gi < gameCountNHL && gamesNHL[gi].state == 1 && !(fSp != 0 && favLaterPrimary(0));
     bool want = live && (cfgWideNHL || (fSp != 0 && gi == favIdxNHL));
     if (want && p + 1 < limit && (!busy[p + 1] || (pinM[0] & (1 << (p + 1))))) { busy[p + 1] = true; nhlWide = true; }
   }
@@ -339,13 +353,13 @@ void renderUnified() {
   // --- 3) Un panneau par sport actif non epingle (fenetre glissante s'il y en a trop) ---
   int rest[NSPORT], nr = 0;
   for (int k = 0; k < NSPORT; k++) if (sportOn(k) && pinAt[k] < 0 && !(k == 0 && pinNhl) && k != fSp) rest[nr++] = k;
-  if (nr > nf - s) {
-    // Plus de sports que de panneaux : on ne fait pas tourner les sports qui n'ont
-    // rien a montrer (ni match, ni classement) - leur "AUCUN MATCH" volerait la
-    // place d'un sport qui a du contenu. Si aucun n'en a, on garde tout.
+  {
+    // 4.2.0 : un sport qui n'a rien a montrer (ni match, ni prochain match du favori, ni classement) sort
+    // de la rotation au lieu d'afficher "AUCUN MATCH" ; ses panneaux prennent d'autres classements, puis la meteo.
     int keep[NSPORT], nk = 0;
     for (int i = 0; i < nr; i++) if (sportHasContent(rest[i])) keep[nk++] = rest[i];
-    if (nk > 0) { for (int i = 0; i < nk; i++) rest[i] = keep[i]; nr = nk; }
+    for (int i = 0; i < nk; i++) rest[i] = keep[i];
+    nr = nk;
   }
   int startK = (nr > nf - s) ? (sportWinRot % nr) : 0;
   for (int i = 0; i < nr && s < nf; i++) {
@@ -353,7 +367,7 @@ void renderUnified() {
     bool w = false;                                           // "Affichage avec chronometre" : NHL en direct sur 2 panneaux
     if (k == 0 && cfgWideNHL && slotRoom(fs, nf, s) >= 2) {
       int gi = favIdxNHL >= 0 ? favIdxNHL : (rotCountNHL > 0 ? rotListNHL[rotBaseNHL % rotCountNHL] : -1);
-      w = gi >= 0 && gi < gameCountNHL && gamesNHL[gi].state == 1;
+      w = gi >= 0 && gi < gameCountNHL && gamesNHL[gi].state == 1 && !favLaterPrimary(0);
     }
     drawSportPrimary(k, PX[fs[s]], w);
     s += w ? 2 : 1;

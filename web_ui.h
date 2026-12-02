@@ -137,6 +137,8 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
   cursor:pointer;scroll-snap-align:start;user-select:none}
 .gt:active{background:#2a2f35}
 .gt.sent{border-color:var(--pri)}
+.gt.up{cursor:default}
+.gt.up:active{background:var(--field)}
 .gr{display:flex;align-items:center;gap:10px;margin:3px 0}
 .gr canvas{width:32px;height:32px;image-rendering:pixelated;background:#000;border-radius:8px;flex:none}
 .gab{flex:1;min-width:0;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -184,12 +186,13 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 <!-- ===================== ACCUEIL ===================== -->
 <div class="view" id="v_home">
   <div class="card" id="gmCard" style="display:none;padding:14px 12px">
-    <div class="gmh"><div class="sec" id="t_games">Matchs</div>
+    <div class="gmh"><div class="sec" id="t_games">Matchs du jour</div>
       <button class="arr" id="gmL" onclick="gmScroll(-1)" aria-label="&#8592;">&#8249;</button>
       <button class="arr" id="gmR" onclick="gmScroll(1)" aria-label="&#8594;">&#8250;</button></div>
     <div class="gms" id="gmStrip"></div>
     <div class="hint" id="gmHint"></div>
   </div>
+  <div id="upBox"></div>
   <div class="card nav" onclick="go('sports')">
     <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#d4e8ff" stroke-width="1.8" stroke-linejoin="round">
       <circle cx="12" cy="12" r="9.2"/>
@@ -643,7 +646,7 @@ const TR={
   t_favEpl:["Équipe favorite","Favorite team"],
   t_liveEpl:["Matchs en direct seulement","Live games only"],
   t_showStEpl:["Afficher classement","Show standings"],
-  t_games:["Matchs","Games"],
+  t_games:["Matchs du jour","Games of the day"],
   t_navSub:["LNH · MLB · NFL · NBA · NCAA · LPHF · LCF · EPL","NHL · MLB · NFL · NBA · NCAA · PWHL · CFL · EPL"],
   t_secNba:["NBA","NBA"],
   t_spNba:["NBA","NBA"],
@@ -1240,6 +1243,7 @@ function gmRender(){
   if(!gmData) return;
   const box=gmStrip, sl=box.scrollLeft, L=gmData.g||[];
   gmCard.style.display=L.length?'block':'none';
+  if(!L.length){ box.innerHTML=''; upRender(); return; }
   box.innerHTML=L.map((g,i)=>{
     const fin=g.st==2;
     const row=w=>{ const sc=w==0?g.as:g.hs, ot=w==0?g.hs:g.as;
@@ -1251,6 +1255,26 @@ function gmRender(){
   box.scrollLeft=sl;
   for(const c of box.querySelectorAll('canvas')) gmPaint(c);
   gmArrows();
+  upRender();
+}
+// Matchs a venir (4.2.0) : prochaine journee de chaque ligue sans match aujourd'hui. Memes tuiles, non cliquables.
+const UPJ=[['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']];
+const UPM=[['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],
+  ['January','February','March','April','May','June','July','August','September','October','November','December']];
+function upDate(d,n){
+  const p=d.split('-'), j=+p[2], m=p[1]-1, wd=new Date(Date.UTC(+p[0],m,j)).getUTCDay();
+  const s=lang==0?UPJ[0][wd]+' '+(j==1?'1er':j)+' '+UPM[0][m]:UPJ[1][wd]+' '+UPM[1][m]+' '+j;
+  return n==1?(lang==0?'demain, ':'tomorrow, ')+s:s;
+}
+function upRender(){
+  const U=(gmData&&gmData.u)||[];
+  upBox.innerHTML=U.map(u=>'<div class="card" style="padding:14px 12px"><div class="gmh"><div class="sec">'+
+    (lang==0?'Matchs à venir':'Upcoming games')+' · '+upDate(u.d,u.n)+'</div></div><div class="gms">'+
+    u.g.map(x=>{ const g=Object.assign({s:u.s},x);
+      const row=w=>'<div class="gr"><canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas><span class="gab">'+gmName(g,w)+'</span></div>';
+      return '<div class="gt up">'+row(0)+row(1)+'<div class="gst"><span>'+g.t+'</span><span class="lg">'+LG[g.s][lang]+'</span></div></div>';
+    }).join('')+'</div></div>').join('');
+  for(const c of upBox.querySelectorAll('canvas')) gmPaint(c);
 }
 // Logos : les pixels memes du panneau (/api/logo), un telechargement a la fois, gardes en memoire.
 // Le navigateur les garde 1 h : la version du firmware dans l'adresse fait voir tout de suite

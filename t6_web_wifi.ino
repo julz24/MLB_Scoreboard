@@ -300,6 +300,32 @@ void handleGames() {
   }
   if (cfgSportCFL)  gjESPN(j, 6, gamesCFL, gameCountCFL);
   if (cfgSportEPL)  gjESPN(j, 7, gamesEPL, gameCountEPL);
+  // 4.2.0 : prochaine journee des ligues actives sans match aujourd'hui (section "Matchs a venir", non cliquable).
+  // d = date locale, n = jours d'ici la (1 = demain), t = heure locale ; MLB : abreviations + ids (ka / kh).
+  j += "],\"u\":[";
+  bool firstU = true;
+  time_t tnow = time(nullptr);
+  struct tm tn; localtime_r(&tnow, &tn);
+  long today = nflDaysFromCivil(tn.tm_year + 1900, tn.tm_mon + 1, tn.tm_mday);
+  for (int k = 0; k < NSPORT; k++) {
+    const UpDay& d = upDay[k];
+    if (!sportOn(k) || d.n == 0 || upGameCount(k) > 0) continue;
+    struct tm t0; localtime_r(&d.g[0].start, &t0);
+    char b[96];
+    snprintf(b, sizeof(b), "%s{\"s\":%d,\"n\":%ld,\"d\":\"%04d-%02d-%02d\",\"g\":[", firstU ? "" : ",", k,
+             nflDaysFromCivil(t0.tm_year + 1900, t0.tm_mon + 1, t0.tm_mday) - today, t0.tm_year + 1900, t0.tm_mon + 1, t0.tm_mday);
+    j += b; firstU = false;
+    for (int i = 0; i < d.n; i++) {
+      struct tm lt; localtime_r(&d.g[i].start, &lt);
+      const char* a = k == 1 ? mlbAbbrById(atoi(d.g[i].a)) : d.g[i].a;
+      const char* h = k == 1 ? mlbAbbrById(atoi(d.g[i].h)) : d.g[i].h;
+      snprintf(b, sizeof(b), "%s{\"a\":\"%s\",\"h\":\"%s\",\"t\":\"%02d:%02d\"", i ? "," : "", a, h, lt.tm_hour, lt.tm_min);
+      j += b;
+      if (k == 1) j += ",\"ka\":\"" + String(d.g[i].a) + "\",\"kh\":\"" + String(d.g[i].h) + "\"";
+      j += "}";
+    }
+    j += "]}";
+  }
   bool fo = forceOn; int fs = forceSp; String fa = forceA, fh = forceH;
   xSemaphoreGive(dataMutex);
   j += "],\"force\":";

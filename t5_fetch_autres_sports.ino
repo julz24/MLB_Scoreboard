@@ -800,6 +800,7 @@ bool fetchGamesCFL() {
       tmp[n++] = g;
     }
   }
+  upFromCfl(doc.as<JsonArray>());                         // matchs a venir (meme fichier, aucun telechargement de plus)
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   for (int i = 0; i < n; i++) gamesCFL[i] = tmp[i];
