@@ -793,7 +793,7 @@ function applyLang(){
 }
 function setLang(l){ lang=l; applyLang(); set('lang',l); }
 
-function set(k,v){fetch('/api/set?'+k+'='+v+'&_='+Date.now(),{cache:'no-store'})}
+function set(k,v){fetch('/api/set?'+k+'='+encodeURIComponent(v)+'&_='+Date.now(),{cache:'no-store'})}   // encode : TA&M arrivait coupe en "TA"
 
 // ---- Cedule : jours en bits (0 = dimanche), heures en minutes depuis minuit ----
 const SCH_DAYS=[['D','S'],['L','M'],['M','T'],['M','W'],['J','T'],['V','F'],['S','S']];
