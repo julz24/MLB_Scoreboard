@@ -380,6 +380,13 @@ void handleLogo() {
   server.send_P(200, "application/octet-stream", (PGM_P)buf, 2 + w * h * 2);
 }
 
+// Apercu du tableau sur la page d'accueil : l'image affichee, RGB565 petit-boutiste, W x 32 (5.1.0).
+void handleFrame() {
+  if (!dma || !dma->frame()) { server.send(404, "text/plain", "-"); return; }
+  server.sendHeader("Cache-Control", "no-store");
+  server.send_P(200, "application/octet-stream", (PGM_P)dma->frame(), W * H * 2);
+}
+
 // Clic sur une tuile : /api/show?s=<sport>&a=<visiteur>&h=<local> (MLB : ids).
 // Le match passe tout de suite au panneau 1 et y reste UNE etape (cfgRotationSec), puis la rotation reprend.
 void handleShow() {

@@ -191,6 +191,7 @@ void setup() {
   server.on("/api/fw", handleFw);          // mise a jour depuis GitHub (t8_mise_a_jour.ino)
   server.on("/api/set", handleSet);
   server.on("/api/games", handleGames);   // tuiles de matchs de la page d'accueil
+  server.on("/api/frame", handleFrame);   // apercu du tableau (accueil)
   server.on("/api/logo", handleLogo);     // logo d'une equipe (pixels du panneau) pour les tuiles
   server.on("/api/show", handleShow);     // clic sur une tuile : ce match au panneau 1 pour une etape
   server.on("/api/boards", handleBoards); // autres tableaux du reseau (decouverte mDNS)

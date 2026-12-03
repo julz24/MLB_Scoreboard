@@ -158,8 +158,31 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .altT canvas{width:40px;height:40px;image-rendering:pixelated;background:#000;border-radius:8px;opacity:.35}
 .altT.on{border-color:var(--pri);color:var(--pri)}
 .altT.on canvas{opacity:1}
-#homeFw{display:block;margin:4px auto 18px;text-align:center;font-size:13px;color:var(--mut)}
-#homeFw.new{color:var(--pri);font-weight:500}
+/* Accueil 5.1.0 : version (coin), apercu du tableau, raccourcis en icones, matchs a venir par ligue */
+.hdT{flex:1;min-width:0}
+#homeFw{flex:none;border:none;border-radius:10px;background:var(--tonal);color:var(--pri);font-size:13px;font-weight:500;padding:7px 11px;cursor:pointer}
+#homeFw.new{background:var(--pri);color:#003258}
+#pv{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:10px}
+.pvR{display:flex;align-items:center;gap:8px;margin-top:10px}
+.pvC{flex:1;display:flex;flex-wrap:wrap;gap:6px}
+.pvC span{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:500;color:var(--mut)}
+.pvC b{color:var(--pri);margin-right:3px}
+.pvC .on{color:#9be7a6;border-color:#2f5f3a;cursor:pointer}.pvC .off{color:var(--err);cursor:pointer}
+.qk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
+.qb{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;background:var(--card);border:1px solid var(--line);
+  border-radius:20px;color:var(--txt);font-size:13px;font-weight:500;cursor:pointer}
+.qb:active{background:#22262b}
+.qb .ic{width:44px;height:44px;border-radius:14px}.qb .ic svg{width:24px;height:24px}
+.upH{display:flex;align-items:center;gap:10px;margin:14px 4px 6px}
+.upH:first-of-type{margin-top:4px}
+.upH .lt{width:30px;height:30px;border-radius:8px;padding:3px}
+.upH b{font-weight:500;font-size:15px}
+.upH span:last-child{margin-left:auto;font-size:13px;color:var(--pri);text-align:right}
+.upR{display:grid;grid-template-columns:24px 1fr 24px 1fr auto;align-items:center;gap:8px;padding:7px 8px;
+  border-top:1px solid var(--line);font-size:14px}
+.upR canvas{width:24px;height:24px;image-rendering:pixelated;background:#000;border-radius:6px}
+.upR span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.upR span:last-child{color:var(--mut);font-size:13px}
 /* Menus "Equipe favorite" avec logos (le <select> reste en place, cache, pour sa logique) */
 .pk{width:58%;display:flex;align-items:center;gap:10px;font-size:15px;border-radius:12px;border:1px solid var(--line);
   padding:6px 10px;background:var(--field);color:var(--txt);cursor:pointer;text-align:left;min-height:44px}
@@ -180,11 +203,35 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 
 <header>
   <button class="back" id="backBtn" onclick="goBack()" aria-label="Retour">&#8249;</button>
-  <div><h1 id="hdr">Tableau d'affichage Sports</h1><div class="hn" id="hdrName"></div></div>
+  <div class="hdT"><h1 id="hdr">Tableau d'affichage Sports</h1><div class="hn" id="hdrName"></div></div>
+  <button id="homeFw" onclick="goFw()"></button>
 </header>
 
 <!-- ===================== ACCUEIL ===================== -->
 <div class="view" id="v_home">
+  <div class="card" id="pvCard" style="padding:12px">
+    <canvas id="pv" width="1" height="1" onclick="go('param')"></canvas>
+    <div class="pvR"><div class="pvC" id="pvChips"></div></div>
+  </div>
+  <div class="qk">
+    <button class="qb" onclick="go('sports')">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#d4e8ff" stroke-width="1.8" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="9.2"/>
+        <path d="M12 8.2l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="#d4e8ff"/>
+        <path d="M12 8.2V2.8M15.6 10.8l5.1-1.6M14.2 15l3.2 4.4M9.8 15l-3.2 4.4M8.4 10.8L3.3 9.2"/></svg></div>
+      <span id="t_navSports">Sports</span>
+    </button>
+    <button class="qb" onclick="go('meteo')">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="#d4e8ff" stroke="#d4e8ff" stroke-width="2" stroke-linecap="round">
+        <circle cx="12" cy="12" r="4.6" stroke="none"/>
+        <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></div>
+      <span id="t_navWx">Météo</span>
+    </button>
+    <button class="qb" onclick="go('param')">
+      <div class="ic"><svg viewBox="0 0 24 24" fill="#d4e8ff"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></div>
+      <span id="t_navParam">Paramètres</span>
+    </button>
+  </div>
   <div class="card" id="gmCard" style="display:none;padding:14px 12px">
     <div class="gmh"><div class="sec" id="t_games">Matchs du jour</div>
       <button class="arr" id="gmL" onclick="gmScroll(-1)" aria-label="&#8592;">&#8249;</button>
@@ -193,31 +240,10 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
     <div class="hint" id="gmHint"></div>
   </div>
   <div id="upBox"></div>
-  <div class="card nav" onclick="go('sports')">
-    <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="#d4e8ff" stroke-width="1.8" stroke-linejoin="round">
-      <circle cx="12" cy="12" r="9.2"/>
-      <path d="M12 8.2l3.6 2.6-1.4 4.2H9.8l-1.4-4.2z" fill="#d4e8ff"/>
-      <path d="M12 8.2V2.8M15.6 10.8l5.1-1.6M14.2 15l3.2 4.4M9.8 15l-3.2 4.4M8.4 10.8L3.3 9.2"/></svg></div>
-    <div><div class="nt" id="t_navSports">Sports</div><div class="ns" id="t_navSub">NHL · MLB · NFL · NBA · NCAA · PWHL · CFL · EPL</div></div>
-    <div class="chev">&#8250;</div>
-  </div>
-  <div class="card nav" onclick="go('meteo')">
-    <div class="ic"><svg viewBox="0 0 24 24" fill="#d4e8ff" stroke="#d4e8ff" stroke-width="2" stroke-linecap="round">
-      <circle cx="12" cy="12" r="4.6" stroke="none"/>
-      <path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/></svg></div>
-    <div><div class="nt" id="t_navWx">Météo</div><div class="ns" id="t_navWxSub">Horloge, emplacement</div></div>
-    <div class="chev">&#8250;</div>
-  </div>
-  <div class="card nav" onclick="go('param')">
-    <div class="ic"><svg viewBox="0 0 24 24" fill="#d4e8ff"><path d="M19.14 12.94c.04-.3.06-.61.06-.94 0-.32-.02-.64-.07-.94l2.03-1.58a.49.49 0 0 0 .12-.61l-1.92-3.32a.488.488 0 0 0-.59-.22l-2.39.96c-.5-.38-1.03-.7-1.62-.94l-.36-2.54a.484.484 0 0 0-.48-.41h-3.84c-.24 0-.43.17-.47.41l-.36 2.54c-.59.24-1.13.57-1.62.94l-2.39-.96c-.22-.08-.47 0-.59.22L2.74 8.87c-.12.21-.08.47.12.61l2.03 1.58c-.05.3-.09.63-.09.94s.02.64.07.94l-2.03 1.58a.49.49 0 0 0-.12.61l1.92 3.32c.12.22.37.29.59.22l2.39-.96c.5.38 1.03.7 1.62.94l.36 2.54c.05.24.24.41.48.41h3.84c.24 0 .44-.17.47-.41l.36-2.54c.59-.24 1.13-.56 1.62-.94l2.39.96c.22.08.47 0 .59-.22l1.92-3.32c.12-.22.07-.47-.12-.61l-2.01-1.58zM12 15.6c-1.98 0-3.6-1.62-3.6-3.6s1.62-3.6 3.6-3.6 3.6 1.62 3.6 3.6-1.62 3.6-3.6 3.6z"/></svg></div>
-    <div><div class="nt" id="t_navParam">Paramètres</div><div class="ns" id="t_navParamSub">Affichage, langue, système</div></div>
-    <div class="chev">&#8250;</div>
-  </div>
   <div class="card" id="bdCard" style="display:none;padding:14px 20px">
     <div class="sec" id="t_boards">Autres tableaux</div>
     <div id="bdList"></div>
   </div>
-  <button class="link" id="homeFw" onclick="goFw()"></button>
 </div>
 
 <!-- ===================== SPORTS ===================== -->
@@ -971,7 +997,9 @@ function showFw(s){
   else if(s.fwStat==4) t+=' · '+TRX.fwInstalling[lang]+' '+s.fwProg+' %';
   if(s.fwErr) t+=' · '+((TRX.fwErrs[s.fwErr]||['?','?'])[lang]).replace('%v','v'+s.fwLatest);
   sysFw.textContent=t;
-  homeFw.textContent=TRX.homeFw[lang]+' '+s.fw+(s.fwStat==3?' · '+TRX.fwAvail[lang]+' v'+s.fwLatest:'');
+  homeFw.textContent='v'+s.fw+(s.fwStat==3?' \u2192 '+s.fwLatest:'');
+  homeFw.title=s.fwStat==3?TRX.fwAvail[lang]+' v'+s.fwLatest:TRX.homeFw[lang]+' '+s.fw;
+  pvChipsSet(s);
   homeFw.classList.toggle('new',s.fwStat==3);
   fwInstBtn.style.display = s.fwStat==3 ? 'inline-block' : 'none';
   fwInstBtn.textContent = TRX.fwInstall[lang]+' v'+s.fwLatest;
@@ -1005,7 +1033,7 @@ function urlLink(h){ const u='http://'+h+'.local'; return '<a href="'+u+'/">'+u+
 function boardApply(s){
   if(typeof s.name==='undefined') return;
   if(!nameDirty&&document.activeElement!==bname) bname.value=s.name;
-  hdrName.textContent=(s.host||s.name)+'.local';
+  hdrName.textContent=(s.ip?s.ip+' · ':'')+(s.host||s.name)+'.local';
   if(nameMsg) bnameHint.innerHTML=nameMsg;
   else if(s.host&&s.host!==s.name) { bnameHint.innerHTML=TRX.addrTaken[lang]+urlLink(s.host); bnameHint.className='hint warn'; }
   else { bnameHint.innerHTML=TRX.addr[lang]+urlLink(s.name); bnameHint.className='hint'; }
@@ -1214,6 +1242,7 @@ function gmName(g,w){
   if(a&&a===C[gmKey(g,1-w)]&&NICK[g.s]&&NICK[g.s][k]) return NICK[g.s][k];
   return (a||(w==0?g.a:g.h)).replace(/&/g,'&amp;');
 }
+const LGC=["nhl","mlb","nfl","nba","ncaa","pwhl","cfl","epl"];
 const LG=[["LNH","NHL"],["MLB","MLB"],["NFL","NFL"],["NBA","NBA"],["NCAA","NCAA"],["LPHF","PWHL"],["LCF","CFL"],["EPL","EPL"]];
 let gmData=null, gmJson='', gmLang=-1, gmAlt=null, gmHintT=null, gmBusy=false;
 const gmLogo={}, gmQ=[];
@@ -1268,12 +1297,14 @@ function upDate(d,n){
 }
 function upRender(){
   const U=(gmData&&gmData.u)||[];
-  upBox.innerHTML=U.map(u=>'<div class="card" style="padding:14px 12px"><div class="gmh"><div class="sec">'+
-    (lang==0?'Matchs à venir':'Upcoming games')+' · '+upDate(u.d,u.n)+'</div></div><div class="gms">'+
+  const d=s=>s.charAt(0).toUpperCase()+s.slice(1);
+  upBox.innerHTML=U.length?'<div class="card" style="padding:14px 12px"><div class="gmh"><div class="sec">'+
+    (lang==0?'Matchs à venir':'Upcoming games')+'</div></div>'+U.map(u=>'<div class="upH"><span class="lt lg-'+LGC[u.s]+'"></span><b>'+
+    LG[u.s][lang]+'</b><span>'+d(upDate(u.d,u.n))+'</span></div>'+
     u.g.map(x=>{ const g=Object.assign({s:u.s},x);
-      const row=w=>'<div class="gr"><canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas><span class="gab">'+gmName(g,w)+'</span></div>';
-      return '<div class="gt up">'+row(0)+row(1)+'<div class="gst"><span>'+g.t+'</span><span class="lg">'+LG[g.s][lang]+'</span></div></div>';
-    }).join('')+'</div></div>').join('');
+      const c=w=>'<canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas><span>'+gmName(g,w)+'</span>';
+      return '<div class="upR">'+c(0)+c(1)+'<span>'+g.t+'</span></div>';
+    }).join('')).join('')+'</div>':'';
   for(const c of upBox.querySelectorAll('canvas')) gmPaint(c);
 }
 // Logos : les pixels memes du panneau (/api/logo), un telechargement a la fois, gardes en memoire.
@@ -1426,6 +1457,36 @@ function pkOpen(id){
 showView();
 pkInit();
 schBuild();load();gmLoad();bdLoad();
+function scrT(){ document.getElementById('screen').click(); }
+// Puces : ecran allume/eteint (touche = bascule), nombre de matchs du jour par ligue active.
+function pvChipsSet(s){
+  const K=[['spNhl','gamesNhl'],['spMlb','games'],['spNfl','gamesNfl'],['spNba','gamesNba'],['spNcaa','gamesNcaa'],
+           ['spPwhl','gamesPwhl'],['spCfl','gamesCfl'],['spEpl','gamesEpl']];
+  pvChips.innerHTML='<span class="'+(s.screen?'on':'off')+'" onclick="scrT()">\u23FB '+
+    (s.screen?(lang==0?'Allumé':'On'):(lang==0?'Éteint':'Off'))+'</span>'+
+    K.map((k,i)=>s[k[0]]?'<span><b>'+(s[k[1]]||0)+'</b>'+LG[i][lang]+'</span>':'').join('');
+}
+// Apercu : les pixels memes du tableau (RGB565, W x 32), une image par seconde quand l'accueil est visible.
+let pvBusy=false;
+function pvLoad(){
+  if(pvBusy||curView()||document.hidden) return;
+  pvBusy=true;
+  fetch('/api/frame').then(r=>r.ok?r.arrayBuffer():null).then(b=>{
+    pvBusy=false;
+    if(!b||b.byteLength<4096){ pvCard.style.display='none'; return; }
+    const v=new Uint16Array(b), w=v.length/32, S=4;
+    if(pv.width!=w*S){ pv.width=w*S; pv.height=32*S; }
+    const x=pv.getContext('2d'), im=x.createImageData(w*S,32*S), D=im.data;
+    for(let i=0;i<v.length;i++){
+      const c=v[i], r=(c>>8)&248, g=(c>>3)&252, bl=(c<<3)&248, px=(i%w)*S, py=((i/w)|0)*S;
+      for(let yy=0;yy<S-1;yy++) for(let xx=0;xx<S-1;xx++){
+        const o=((py+yy)*w*S+px+xx)*4;
+        const z=c?0:28; D[o]=r+z; D[o+1]=g+z; D[o+2]=bl+z; D[o+3]=255; }
+    }
+    x.putImageData(im,0,0);
+  }).catch(()=>{ pvBusy=false; });
+}
+setInterval(pvLoad,1000);
 setInterval(()=>{ load(); gmLoad(); bdLoad(); },5000);
 gmStrip.addEventListener('scroll',gmArrows,{passive:true});
 window.addEventListener('resize',gmArrows);

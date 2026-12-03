@@ -139,6 +139,7 @@ class FrameCanvas : public Adafruit_GFX {
     if (!buf || !shown) { free(buf); free(shown); buf = shown = nullptr; }
   }
   bool buffered() const { return buf != nullptr; }
+  const uint16_t* frame() const { return shown; }   // image affichee (apercu de la page d'accueil)
   void drawPixel(int16_t x, int16_t y, uint16_t c) override {
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
     if (!buf) { hw->drawPixel(x, y, c); return; }
