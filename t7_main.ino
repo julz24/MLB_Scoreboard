@@ -189,6 +189,9 @@ void setup() {
 
   server.on("/", []() { server.send_P(200, "text/html", PAGE_HTML); });
   server.on("/icon.svg", []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send_P(200, "image/svg+xml", ICON_SVG); });
+  server.on("/icon-m.svg", []() {   // icone pleine pour Android (cercle/carre) : fond plein, lettres dans la zone sure
+    String s = FPSTR(ICON_SVG); s.replace(" rx=\"42\"", ""); s.replace("translate(16 76.65) scale(.83)", "translate(36 81.4) scale(.62)");
+    server.sendHeader("Cache-Control", "max-age=86400"); server.send(200, "image/svg+xml", s); });
   server.on("/manifest.json", []() { server.send_P(200, "application/manifest+json", MANIFEST_JSON); });
   server.on("/api/state", handleState);
   server.on("/api/fw", handleFw);          // mise a jour depuis GitHub (t8_mise_a_jour.ino)
