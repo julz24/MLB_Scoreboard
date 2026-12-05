@@ -755,6 +755,7 @@ int drawStandingsCombined(int px, int offset) {
   }
   int idx = (combinedStandRot + offset) % total;
   int skipped = 0;
+  (void)nEpl;
   for (int t = 0; t < total; t++) {          // saute ce qui est deja a l'ecran
     int cand = (combinedStandRot + offset + t) % total;
     int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
@@ -764,6 +765,28 @@ int drawStandingsCombined(int px, int offset) {
     int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
     standMarkShown(key);
   }
+  drawStandSlot(px, idx);
+  return skipped;
+}
+// 7.1.0 : nombre de cases de classement (memes regles que drawStandingsCombined) ; une case = un panneau.
+int standTotal() {
+  int nMlb = (cfgSportMLB && standValid    && cfgShowStandMLB) ? (cfgWildCard    ? 4 : 6) : 0;
+  int nNhl = (cfgSportNHL && standValidNHL && cfgShowStandNHL) ? (cfgWildCardNHL ? 8 : 4) : 0;
+  int nNfl = (cfgSportNFL && standValidNFL && cfgShowStandNFL) ? 8 : 0;
+  int nNba  = (cfgSportNBA  && standValidNBA   && cfgShowStandNBA)  ? 6 : 0;
+  int nNcaa = (cfgSportNCAA && rankValidNCAA   && cfgShowStandNCAA) ? 1 : 0;
+  int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
+  int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
+  return nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl;
+}
+// Dessine la case idx (0..standTotal()-1) du classement combine.
+void drawStandSlot(int px, int idx) {
+  int nMlb = (cfgSportMLB && standValid    && cfgShowStandMLB) ? (cfgWildCard    ? 4 : 6) : 0;
+  int nNhl = (cfgSportNHL && standValidNHL && cfgShowStandNHL) ? (cfgWildCardNHL ? 8 : 4) : 0;
+  int nNfl = (cfgSportNFL && standValidNFL && cfgShowStandNFL) ? 8 : 0;
+  int nNba  = (cfgSportNBA  && standValidNBA   && cfgShowStandNBA)  ? 6 : 0;
+  int nNcaa = (cfgSportNCAA && rankValidNCAA   && cfgShowStandNCAA) ? 1 : 0;
+  int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
   if (idx < nMlb) {
     if (cfgWildCard) drawStandingsWC(px, idx / 2, idx % 2);   // idx/2=ligue(AL/NL), idx%2=mode(meneurs/2e)
     else             drawStandingsMLB(px, idx);
@@ -782,7 +805,6 @@ int drawStandingsCombined(int px, int offset) {
   } else {
     drawStandingsEPL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl);
   }
-  return skipped;
 }
 
 // Classement d'UN SEUL sport (0=MLB, 1=NHL, 2=NFL), memes slots et memes
@@ -1873,8 +1895,70 @@ void drawWeatherClock(int px) {
 // le dernier render() complet), sans toucher au reste de l'ecran. Utilise pour
 // l'animation pluie/neige : evite le scintillement plein-ecran, confine le
 // redessin repete a la seule zone qui change reellement.
+// 7.1.0 : tous les sports eteints -> ecran meteo complet. 1er panneau : heure, humidite, icone et
+// temperature ; les autres : 3 jours (cfgWxMode 0) ou les prochaines heures, aux 3 h (cfgWxMode 1).
+void drawWeatherFull() {
+  struct tm t; char hm[6] = "--:--";
+  if (getLocalTime(&t, 20)) strftime(hm, sizeof(hm), "%H:%M", &t);
+  dma->setTextSize(1);
+  dma->setTextColor(C(255, 255, 255)); dma->setCursor(1, 1); dma->print(hm);
+  if (wxHum >= 0) {
+    char h[6]; snprintf(h, sizeof(h), "%d%%", wxHum);
+    dma->setTextColor(C(120, 180, 255)); dma->setCursor(63 - strlen(h) * 6, 1); dma->print(h);
+  }
+  drawWxIcon(13, 20, wxValid ? wxCategory(wxCode, wxIsDay) : WX_CLOUD);
+  if (wxValid) {
+    char tmp[6]; snprintf(tmp, sizeof(tmp), "%d", (int)lround(wxTemp));
+    dma->setTextSize(2); dma->setTextColor(C(255, 255, 255)); dma->setCursor(30, 15); dma->print(tmp); dma->setTextSize(1);
+    int dx = 30 + strlen(tmp) * 12 + 2;
+    dma->drawCircle(dx, 17, 2, C(255, 255, 255));
+  }
+  static const char* DFR[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
+  static const char* DEN[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
+  uint16_t lab = C(158, 202, 255), wh = C(255, 255, 255);
+  int room = W - 64;
+  if (cfgWxMode == 0) {
+    int cols = min(3, min((int)wxDayN, room / 64)); if (cols <= 0) return;   // un panneau par jour, 3 jours
+    int cw = room / cols;
+    uint16_t gr = C(150, 150, 155);
+    for (int i = 0; i < cols; i++) {
+      int x0 = 64 + i * cw + (cw - 64) / 2;
+      const char* n = (cfgLang == 0 ? DFR : DEN)[wxDayWd[i] % 7];
+      dma->setTextColor(lab); dma->setCursor(x0 + 2, 1); dma->print(n);
+      drawWxIcon(x0 + 14, 20, wxCategory(wxDayCode[i], true));
+      char s[6];
+      snprintf(s, sizeof(s), "%d", wxDayMax[i]);
+      dma->setTextColor(wh); dma->setCursor(x0 + 34, 9); dma->print(s);
+      dma->drawCircle(x0 + 34 + strlen(s) * 6 + 1, 10, 1, wh);
+      snprintf(s, sizeof(s), "%d", wxDayMin[i]);
+      dma->setTextColor(gr); dma->setCursor(x0 + 34, 20); dma->print(s);
+      dma->drawCircle(x0 + 34 + strlen(s) * 6 + 1, 21, 1, gr);
+    }
+  } else {
+    int cols = min((int)wxHrN, room / 32); if (cols <= 0) return;
+    int cw = room / cols;
+    for (int i = 0; i < cols; i++) {
+      int x0 = 64 + i * cw;
+      char h[5]; snprintf(h, sizeof(h), "%02dh", wxHrH[i]);
+      dma->setTextColor(lab); dma->setCursor(x0 + (cw - 18) / 2, 0); dma->print(h);
+      drawWxIcon(x0 + cw / 2, 14, wxCategory(wxHrCode[i], wxHrDay[i]));
+      char s[6]; snprintf(s, sizeof(s), "%d", wxHrT[i]);
+      int tx = x0 + (cw - (int)strlen(s) * 6 - 3) / 2;
+      dma->setTextColor(wh); dma->setCursor(tx, 24); dma->print(s);
+      dma->drawCircle(tx + strlen(s) * 6 + 1, 25, 1, wh);
+    }
+  }
+}
+
 void renderWeatherOnly() {
-  if (!screenOn() || wxPanelCount == 0) return;
+  if (!screenOn()) return;
+  if (!anySportOn() || wxOverride()) {   // ecran meteo complet : redessine tout (icones animees)
+    if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) != pdTRUE) return;
+    dma->fillScreen(0); drawWeatherFull();
+    xSemaphoreGive(dataMutex);
+    return;
+  }
+  if (wxPanelCount == 0) return;
   if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(100)) != pdTRUE) return;
   for (int i = 0; i < wxPanelCount; i++) {
     int px = wxPanels[i];

@@ -292,6 +292,79 @@ static int pinMask(int k, int limit) {
   return sportOn(k) ? (cfgPin[k] & ((1 << limit) - 1)) : 0;
 }
 
+// ====================== DEFILEMENT (7.1.0) ======================
+// Le favori de chaque sport (match aujourd'hui) garde un panneau fixe ; tout le reste (autres matchs,
+// prochain match d'un favori, classements, meteo si elle n'a pas son panneau) forme une bande qui
+// glisse vers la gauche sur les panneaux libres, a cfgScrollSpd pixels par seconde, en boucle.
+// 7.1.0 : dessine par scrollTask (cadence fixe) ; scrollPos avance d'un pas exact par image (pas de saut
+// de rattrapage quand une image est en retard). La meteo n'y entre pas (elle a son panneau ou est eteinte).
+volatile long scrollPos = 0;
+volatile bool scrollOwns = false;   // la tache de defilement a l'ecran (loop() ne dessine plus)
+static bool favToday(int k) {
+  if (k == 0) return favIdxNHL >= 0;
+  if (k == 1) return favIdx >= 0;
+  if (k == 2) return favIdxNFL >= 0;
+  int L[48], p = 0; sportGameList(k, L, p); return p > 0;
+}
+// ScrollItem : voir a_venir.h (l'IDE Arduino genere les prototypes avant les structures du .ino)
+#define SCROLL_MAX 160
+static void scrollDraw(const ScrollItem& it, int px) {
+  if (it.kind == 0) {
+    if (it.k == 0)      drawPanelNHLCompact(px, gamesNHL[it.idx]);
+    else if (it.k == 1) drawPanel(px, games[it.idx]);
+    else if (it.k == 2) drawPanelNFL(px, gamesNFL[it.idx]);
+    else                drawNewGame(it.k, px, it.idx);
+  } else if (it.kind == 1) drawFavLater(it.k, px);
+  else if (it.kind == 2)   drawStandSlot(px, it.idx);
+  else                     drawWeatherClock(px);
+}
+static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* pinAt, int fSp, bool pinNhl) {
+  bool fixed[NSPORT] = {false};
+  int fk[NSPORT], nfk = 0;
+  for (int k = 0; k < NSPORT; k++)
+    if (sportOn(k) && pinAt[k] < 0 && !(k == 0 && pinNhl) && k != fSp && favToday(k)) fk[nfk++] = k;
+  int startK = (nfk > nf - s) ? (sportWinRot % nfk) : 0;
+  for (int i = 0; i < nfk && s < nf; i++) { int k = fk[(startK + i) % nfk]; drawSportPrimary(k, PX[fs[s]], false); fixed[k] = true; s++; }
+  if (pinNhl) fixed[0] = true;
+  if (s >= nf) return;
+
+  static ScrollItem it[SCROLL_MAX];
+  int n = 0;
+  auto add = [&](uint8_t kind, int k, int idx) { if (n < SCROLL_MAX) { it[n].kind = kind; it[n].k = k; it[n].idx = idx; n++; } };
+  for (int k = 0; k < NSPORT; k++) {
+    if (!sportOn(k) || pinAt[k] >= 0) continue;
+    if (k == 0) { if (favIdxNHL >= 0 && !fixed[0]) add(0, 0, favIdxNHL); for (int i = 0; i < rotCountNHL; i++) add(0, 0, rotListNHL[i]); }
+    else if (k == 1) { if (favIdx >= 0 && !fixed[1]) add(0, 1, favIdx); for (int i = 0; i < rotCount; i++) add(0, 1, rotList[i]); }
+    else if (k == 2) { if (favIdxNFL >= 0 && !fixed[2]) add(0, 2, favIdxNFL); for (int i = 0; i < rotCountNFL; i++) add(0, 2, rotListNFL[i]); }
+    else {
+      int L[48], p = 0, m = sportGameList(k, L, p);
+      for (int i = fixed[k] ? p : 0; i < m; i++) add(0, k, L[i]);
+    }
+    if (!favToday(k) && favLaterOn(k)) add(1, k, 0);
+  }
+  int st = standTotal();
+  for (int i = 0; i < st; i++) add(2, -1, i);
+  if (n == 0) return;
+
+  int nfree = nf - s, x0 = PX[fs[s]], span = (fs[nf - 1] + 1) * PANEL_RES_X - x0;
+  if (n <= nfree) { for (int i = 0; i < n; i++) scrollDraw(it[i], PX[fs[s + i]]); return; }   // tout tient : pas de defilement
+  uint8_t mask = 0;
+  for (int i = s; i < nf; i++) mask |= 1 << fs[i];
+  long L = (long)n * PANEL_RES_X;
+  long off = scrollPos % L;
+  int keepClock = nhlClockPx;
+  dma->clip = mask;
+  for (int i = 0; i < n; i++) {
+    for (int rep = 0; rep < 2; rep++) {
+      long x = x0 + (long)i * PANEL_RES_X - off + (rep ? L : 0);
+      if (x <= x0 - PANEL_RES_X || x >= x0 + span) continue;
+      scrollDraw(it[i], (int)x);
+    }
+  }
+  dma->clip = 0xFF;
+  nhlClockPx = keepClock;
+}
+
 void renderUnified() {
   int PX[PANELS_MAX];
   for (int i = 0; i < cfgPanels; i++) PX[i] = i * PANEL_RES_X;
@@ -350,6 +423,8 @@ void renderUnified() {
   bool pinNhl = pinAt[0] < 0 && nhlFavLive() && s < nf && slotRoom(fs, nf, s) >= 2 && !(fSp == 0 && forcedIdx() == favIdxNHL);
   if (pinNhl) { drawSportPrimary(0, PX[fs[s]], true); s += 2; }
 
+  if (cfgScroll) { scrollFill(PX, fs, nf, s, pinAt, fSp, pinNhl); }
+  else {
   // --- 3) Un panneau par sport actif non epingle (fenetre glissante s'il y en a trop) ---
   int rest[NSPORT], nr = 0;
   for (int k = 0; k < NSPORT; k++) if (sportOn(k) && pinAt[k] < 0 && !(k == 0 && pinNhl) && k != fSp) rest[nr++] = k;
@@ -396,9 +471,17 @@ void renderUnified() {
     panelsFilled++;
     s++;
   }
+  }
 
   // --- 5) Meteo sur le dernier panneau ---
   if (cfgForceWeather) { drawWeatherClock(W - PANEL_RES_X); wxPanels[wxPanelCount++] = W - PANEL_RES_X; }
+}
+
+// Vrai tant que la meteo plein ecran est demandee ; a l'echeance, l'eteint et redemande un rendu.
+bool wxOverride() {
+  if (!wxOvrOn) return false;
+  if (!wxOvrForever && (long)(millis() - wxOvrUntil) >= 0) { wxOvrOn = false; dirty = true; return false; }
+  return true;
 }
 
 // ====================== RENDU GLOBAL (dispatch multi-sport) ======================
@@ -420,12 +503,11 @@ bool render() {
   wxPanelCount = 0;   // reconstruit a chaque render() : quels panneaux montrent la meteo
   nhlClockPx = -1; nhlClockIdx = -1;   // reconstruit aussi : ou est le chrono NHL live
 
-  if (anySportOn()) {
+  if (anySportOn() && !wxOverride()) {
     renderUnified();
   } else {
-    // Aucun sport actif : ecran vide sauf la meteo (evite un panneau mort).
-    drawWeatherClock(W - PANEL_RES_X);
-    wxPanels[wxPanelCount++] = W - PANEL_RES_X;
+    // Aucun sport actif, ou meteo plein ecran demandee : ecran meteo complet (humidite + 3 jours ou horaire).
+    drawWeatherFull();
   }
 
   xSemaphoreGive(dataMutex);

@@ -152,6 +152,12 @@ void handleState() {
   j += ",\"schOff\":" + String(cfgSchedOff);
   j += ",\"schOnT\":" + String(cfgSchedOnT);
   j += ",\"wxforce\":" + String(cfgForceWeather ? "true" : "false");
+  j += ",\"scroll\":" + String(cfgScroll ? "true" : "false");
+  j += ",\"sspd\":" + String(cfgScrollSpd);
+  j += ",\"wxmode\":" + String(cfgWxMode);
+  j += ",\"wxomin\":" + String(cfgWxOvrMin);
+  j += ",\"wxo\":" + String(wxOverride() ? (wxOvrForever ? 2 : 1) : 0);
+  j += ",\"wxol\":" + String(wxOvrOn && !wxOvrForever ? (long)(wxOvrUntil - millis()) / 1000 : 0);
   j += ",\"wildcard\":" + String(cfgWildCard ? "true" : "false");
   j += ",\"wcNhl\":" + String(cfgWildCardNHL ? "true" : "false");
   j += ",\"showStMlb\":" + String(cfgShowStandMLB ? "true" : "false");
@@ -439,6 +445,13 @@ void handleSet() {
   if (server.hasArg("schOff"))  { int m = server.arg("schOff").toInt(); if (m >= 0 && m < 1440 && m % 30 == 0) cfgSchedOff = m; schedReset = true; }
   if (server.hasArg("schOnT"))  { int m = server.arg("schOnT").toInt(); if (m >= 0 && m < 1440 && m % 30 == 0) cfgSchedOnT = m; schedReset = true; }
   if (server.hasArg("wxforce")) { cfgForceWeather = server.arg("wxforce").toInt() == 1; dirty = true; }
+  if (server.hasArg("scroll"))  { cfgScroll = server.arg("scroll").toInt() == 1; dirty = true; }
+  if (server.hasArg("sspd"))    { cfgScrollSpd = constrain(server.arg("sspd").toInt(), 10, 60); }
+  if (server.hasArg("wxmode"))  { cfgWxMode = server.arg("wxmode").toInt() ? 1 : 0; dirty = true; }
+  if (server.hasArg("wxomin"))  { cfgWxOvrMin = constrain(server.arg("wxomin").toInt(), 5, 120);
+                                 if (wxOvrOn && !wxOvrForever) wxOvrUntil = millis() + cfgWxOvrMin * 60000UL; }
+  if (server.hasArg("wxovr"))   { int v = server.arg("wxovr").toInt();   // 0 eteint, 1 pour la duree, 2 jusqu'a desactivation
+                                 wxOvrOn = v > 0; wxOvrForever = v == 2; wxOvrUntil = millis() + cfgWxOvrMin * 60000UL; dirty = true; }
   if (server.hasArg("wildcard")) { cfgWildCard = server.arg("wildcard").toInt() == 1; dirty = true; }
   if (server.hasArg("wcNhl")) { cfgWildCardNHL = server.arg("wcNhl").toInt() == 1; dirty = true; }
   if (server.hasArg("showStMlb")) { cfgShowStandMLB = server.arg("showStMlb").toInt() == 1; dirty = true; }

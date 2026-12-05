@@ -185,15 +185,19 @@ bool fetchWeather() {
   url += String(la, 4);
   url += "&longitude=";
   url += String(lo, 4);
-  url += "&current=temperature_2m,weather_code,is_day&timezone=auto&forecast_days=1";
+  url += "&current=temperature_2m,relative_humidity_2m,weather_code,is_day&timezone=auto&forecast_days=6"
+         "&daily=weather_code,temperature_2m_max,temperature_2m_min&hourly=temperature_2m,weather_code,is_day&forecast_hours=25";
   String body;
-  if (!httpsGetBody("api.open-meteo.com", url, 2048, body, "Meteo")) return false;
+  if (!httpsGetBody("api.open-meteo.com", url, 12288, body, "Meteo")) return false;
 
   JsonDocument filter;
   filter["utc_offset_seconds"] = true;
   filter["current"]["temperature_2m"] = true;
   filter["current"]["weather_code"] = true;
   filter["current"]["is_day"] = true;
+  filter["current"]["relative_humidity_2m"] = true;
+  filter["daily"] = true;
+  filter["hourly"] = true;
   JsonDocument doc;
   DeserializationError err = deserializeJson(doc, body, DeserializationOption::Filter(filter));
   if (err) { logAdd("Meteo: JSON " + String(err.c_str())); return false; }
@@ -205,15 +209,42 @@ bool fetchWeather() {
   int   d  = cur["is_day"]         | 1;
   bool hasOff = doc["utc_offset_seconds"].is<long>();
   long off = doc["utc_offset_seconds"] | 0L;
+  int hum = cur["relative_humidity_2m"] | -1;
+  // previsions : 6 jours (aujourd'hui compris) ; heures : aux 3 h, apres l'heure en cours
+  uint8_t dn = 0, dwd[7], dcode[7]; int8_t dmx[7], dmn[7];
+  JsonArray dt = doc["daily"]["time"], dc = doc["daily"]["weather_code"], dx = doc["daily"]["temperature_2m_max"], dm = doc["daily"]["temperature_2m_min"];
+  for (size_t i = 0; i < dt.size() && dn < 6; i++) {
+    const char* s = dt[i] | "";
+    if (strlen(s) < 10) continue;
+    long days = nflDaysFromCivil(atoi(s), atoi(s + 5), atoi(s + 8));
+    dwd[dn] = (uint8_t)(((days % 7) + 11) % 7);               // 1970-01-01 = jeudi (4)
+    dcode[dn] = (uint8_t)(dc[i] | 3);
+    dmx[dn] = (int8_t)lround(dx[i] | 0.0f); dmn[dn] = (int8_t)lround(dm[i] | 0.0f);
+    dn++;
+  }
+  uint8_t hn = 0, hh[8], hc[8]; bool hd[8]; int8_t ht[8];
+  JsonArray tt = doc["hourly"]["time"], tc = doc["hourly"]["weather_code"], tv = doc["hourly"]["temperature_2m"], td = doc["hourly"]["is_day"];
+  for (size_t i = 1; i < tt.size() && hn < 8; i++) {
+    const char* s = tt[i] | "";
+    if (strlen(s) < 13) continue;
+    int h = atoi(s + 11);
+    if (h % 3) continue;
+    hh[hn] = h; hc[hn] = (uint8_t)(tc[i] | 3); hd[hn] = (td[i] | 1) != 0; ht[hn] = (int8_t)lround(tv[i] | 0.0f);
+    hn++;
+  }
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   wxTemp  = t;
   wxCode  = c;
   wxIsDay = (d != 0);
   wxValid = (!isnan(wxTemp) && wxCode >= 0);
+  wxHum = hum;
+  if (dn) { wxDayN = dn; memcpy(wxDayWd, dwd, dn); memcpy(wxDayCode, dcode, dn); memcpy(wxDayMax, dmx, dn); memcpy(wxDayMin, dmn, dn); }
+  if (hn) { wxHrN = hn; memcpy(wxHrH, hh, hn); memcpy(wxHrCode, hc, hn); memcpy(wxHrDay, hd, hn); memcpy(wxHrT, ht, hn); }
   dirty = true;
   xSemaphoreGive(dataMutex);
-  logAdd("Meteo: " + String(wxTemp, 0) + "C code=" + String(wxCode) + " jour=" + String((int)wxIsDay));
+  logAdd("Meteo: " + String(wxTemp, 0) + "C code=" + String(wxCode) + " jour=" + String((int)wxIsDay) +
+         " humidite=" + String(wxHum) + "% previsions " + String(dn) + " jours, " + String(hn) + " heures");
   if (hasOff) wxApplyUtcOffset(off);
   return wxValid;
 }

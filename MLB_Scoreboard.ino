@@ -141,8 +141,11 @@ class FrameCanvas : public Adafruit_GFX {
   }
   bool buffered() const { return buf != nullptr; }
   const uint16_t* frame() const { return shown; }   // image affichee (apercu de la page d'accueil)
+  uint8_t clip = 0xFF;   // 7.1.0 : panneaux ou l'on peut dessiner (bit i = panneau i) : bande qui defile
+  bool clipOk(int x) const { return clip == 0xFF || ((clip >> (x >> 6)) & 1); }
   void drawPixel(int16_t x, int16_t y, uint16_t c) override {
     if (x < 0 || y < 0 || x >= WIDTH || y >= HEIGHT) return;
+    if (!clipOk(x)) return;
     if (!buf) { hw->drawPixel(x, y, c); return; }
     buf[y * WIDTH + x] = c;
     changed = true;
@@ -154,6 +157,7 @@ class FrameCanvas : public Adafruit_GFX {
     if (x + w > WIDTH)  w = WIDTH - x;
     if (y + h > HEIGHT) h = HEIGHT - y;
     if (w <= 0 || h <= 0) return;
+    if (clip != 0xFF) { for (int r = y; r < y + h; r++) for (int i = x; i < x + w; i++) if (clipOk(i)) buf[r * WIDTH + i] = c; changed = true; return; }
     for (int r = y; r < y + h; r++) { uint16_t* p = buf + r * WIDTH + x; for (int i = 0; i < w; i++) p[i] = c; }
     changed = true;
   }
@@ -285,6 +289,12 @@ bool     schedReset     = true;      // reevaluer la cedule tout de suite (demar
 // Ecran reellement allume : interrupteur de la page web ET hors de la plage de la cedule.
 inline bool screenOn() { return cfgScreenOn && !schedBlank; }
 bool     cfgForceWeather = true;  // horloge/meteo sur le dernier panneau (meme defaut que loadCfg)
+bool     cfgScroll       = false; // 7.1.0 : les matchs (sauf favoris) defilent au lieu de tourner
+uint8_t  cfgScrollSpd    = 30;    // vitesse du defilement, pixels par seconde (10-60)
+uint8_t  cfgWxMode       = 0;     // ecran meteo complet : 0 = 3 jours, 1 = horaire
+uint8_t  cfgWxOvrMin     = 15;    // duree de la meteo plein ecran demandee depuis la page (minutes)
+bool     wxOvrOn = false, wxOvrForever = false;   // meteo plein ecran par-dessus les sports (non sauvegarde)
+unsigned long wxOvrUntil = 0;
 bool     cfgSportNFL     = false; // NFL active (off par defaut : hors-saison une bonne partie de l'annee)
 char     cfgFavTeamNFL[4] = "";   // abreviation NFL favorite ; "" = aucune
 bool     cfgLiveOnlyNFL  = true;  // NFL : matchs en direct seulement (defaut)
@@ -375,6 +385,10 @@ void loadCfg() {
   cfgSchedOnT     = prefs.getUShort("schOnT", 7 * 60);
   if (cfgSchedOnT >= 1440 || cfgSchedOnT % 30) cfgSchedOnT = 7 * 60;
   cfgForceWeather = prefs.getBool("wxforce", true);
+  cfgScroll       = prefs.getBool("scroll", false);
+  cfgScrollSpd    = constrain(prefs.getUChar("sspd", 30), 10, 60);
+  cfgWxMode       = prefs.getUChar("wxmode", 0) ? 1 : 0;
+  cfgWxOvrMin     = constrain(prefs.getUChar("wxomin", 15), 5, 120);
   cfgWildCard     = prefs.getBool("wildcard", false);
   cfgWildCardNHL  = prefs.getBool("wcNhl", false);
   cfgShowStandMLB = prefs.getBool("showStMlb", true);
@@ -467,6 +481,10 @@ void saveCfg() {
   prefs.putUShort("schOff", cfgSchedOff);
   prefs.putUShort("schOnT", cfgSchedOnT);
   prefs.putBool("wxforce", cfgForceWeather);
+  prefs.putBool("scroll", cfgScroll);
+  prefs.putUChar("sspd", cfgScrollSpd);
+  prefs.putUChar("wxmode", cfgWxMode);
+  prefs.putUChar("wxomin", cfgWxOvrMin);
   prefs.putBool("wildcard", cfgWildCard);
   prefs.putBool("wcNhl", cfgWildCardNHL);
   prefs.putBool("showStMlb", cfgShowStandMLB);
@@ -751,6 +769,12 @@ float wxTemp  = NAN;
 int   wxCode  = -1;
 bool  wxIsDay = true;
 bool  wxValid = false;
+// 7.1.0 : humidite et previsions (ecran meteo quand tous les sports sont eteints)
+int   wxHum   = -1;
+uint8_t wxDayN = 0, wxDayWd[7], wxDayCode[7];   // jour de la semaine (0 = dimanche), code meteo
+int8_t  wxDayMax[7], wxDayMin[7];
+uint8_t wxHrN = 0, wxHrH[8], wxHrCode[8]; bool wxHrDay[8];
+int8_t  wxHrT[8];
 uint16_t animFrame = 0;               // compteur d'animation meteo
 
 // ====================== CLASSEMENTS (globals) ======================

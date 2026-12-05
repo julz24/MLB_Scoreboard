@@ -45,6 +45,7 @@ void initPanel() {
   hw->setBrightness8(cfgBright);
   hw->clearScreen();
   dma = new FrameCanvas(W, H);                 // ecran virtuel en PSRAM (anti-scintillement)
+  dma->setTextWrap(false);                     // 7.1.0 : un texte qui depasse le bord droit (bande qui defile) ne revient pas au panneau 1
   logAdd(String("Ecran virtuel: ") + (dma->buffered() ? "PSRAM" : "indisponible, dessin direct"));
   Serial.println("\n========================================");
   Serial.printf("  Panneau begin(): %s\n", panelOk ? "OK" : "ECHEC");
@@ -56,36 +57,13 @@ void initPanel() {
 
 
 // ====================== ECRAN DE DEMARRAGE ======================
-// 1) Logo WiFi : BLANC tant que le tableau n'est pas connecte (les arcs
-//    s'allument un a un pendant la recherche), BLEU (avec le logo TDS) une fois connecte.
+// 1) Logo TDS centre : lettres BLANCHES qui se remplissent de bleu pendant la recherche, tout BLEU une fois connecte.
 // 2) "Chargement" : les logos NHL / MLB / NFL defilent de droite a gauche
 //    pendant que les donnees se telechargent (tache separee, voir plus bas).
 // === BOOT_ANIM_BEGIN ===
 inline void bootPx(int x, int y, uint16_t c) {
   if (x < 0 || x >= W || y < 0 || y >= PANEL_RES_Y) return;
   hw->drawPixel(x, y, c);                           // direct sur les panneaux (tache de chargement, autre coeur)
-}
-
-// Logo WiFi (point + 3 arcs de 90 degres), centre sur les 256 px.
-// arcs = nombre d'arcs allumes (0..3) ; les autres restent gris fonce.
-void drawWifiIcon(uint16_t on, int arcs, int cx) {
-  const int by = 27;                    // centre du point
-  const float rad[3] = {7.0f, 12.0f, 17.0f};
-  const uint16_t off = C(30, 30, 30);
-  for (int y = 6; y <= 29; y++) {
-    for (int x = cx - 20; x <= cx + 20; x++) {
-      float dx = (float)(x - cx), dy = (float)(by - y);
-      float d = sqrtf(dx * dx + dy * dy);
-      uint16_t col = 0;
-      if (d <= 1.9f) {
-        col = on;                                   // le point
-      } else if (dy > 1.5f && fabsf(dx) <= dy + 0.5f) {   // cone vers le haut
-        for (int i = 0; i < 3; i++)
-          if (fabsf(d - rad[i]) <= 1.0f) { col = (i < arcs) ? on : off; break; }
-      }
-      bootPx(x, y, col);
-    }
-  }
 }
 
 // Logo TDS teinte (masque d'opacite, logos_tds_boot.h) ; les pixels vides sont effaces.
@@ -96,20 +74,24 @@ void drawTds(const uint8_t* m, int w, int h, int x0, int y0, uint8_t r, uint8_t 
       bootPx(x0 + x, y0 + y, a ? C(r * a / 255, g * a / 255, b * a / 255) : 0);
     }
 }
-// Ecran de connexion : logo TDS + logo WiFi, centres ensemble. Blanc pendant la
-// recherche, bleu du logo (#9ecaff) une fois connecte.
-void bootWifiDraw(bool blue, int arcs) {
-  const int x0 = (W - (TDS_WIFI_W + 10 + 41)) / 2;
-  uint8_t r = blue ? 0x9e : 255, g = blue ? 0xca : 255, b = 255;
-  drawTds(TDS_WIFI, TDS_WIFI_W, TDS_WIFI_H, x0, (PANEL_RES_Y - TDS_WIFI_H) / 2 + 1, r, g, b);
-  drawWifiIcon(C(r, g, b), arcs, x0 + TDS_WIFI_W + 10 + 20);
+// Ecran de connexion (7.1.0) : logo TDS seul, centre sur tous les panneaux. Pendant la recherche, les
+// lettres blanches se remplissent du bleu du logo (#9ecaff) de gauche a droite en 4 etapes ; tout bleu une fois connecte.
+void bootTdsDraw(int fill, bool connected) {
+  const int x0 = (W - TDS_WIFI_W) / 2, y0 = (PANEL_RES_Y - TDS_WIFI_H) / 2;
+  int edge = connected ? TDS_WIFI_W : TDS_WIFI_W * fill / 4;
+  for (int y = 0; y < TDS_WIFI_H; y++)
+    for (int x = 0; x < TDS_WIFI_W; x++) {
+      uint16_t a = pgm_read_byte(&TDS_WIFI[y * TDS_WIFI_W + x]);
+      bool blue = x < edge;
+      bootPx(x0 + x, y0 + y, a ? C((blue ? 0x9e : 255) * a / 255, (blue ? 0xca : 255) * a / 255, 255 * a / 255) : 0);
+    }
 }
 void bootWifiAnim() {                               // appelee ~ aux 300 ms pendant la connexion
   static uint8_t tick = 0;
-  bootWifiDraw(false, tick++ % 4);                  // 0..3 arcs : recherche en cours
+  bootTdsDraw(tick++ % 5, false);                   // 0 (blanc) .. 4 (bleu) : recherche en cours
 }
 void bootWifiScreen(bool connected) {
-  bootWifiDraw(connected, 3);
+  bootTdsDraw(0, connected);
 }
 
 // Une image du defilement. off = decalage en pixels (0..319, boucle sans saut :
@@ -149,11 +131,13 @@ void bootAnimFrame(int off) {
 // === BOOT_ANIM_END ===
 
 volatile bool bootAnimRun = false, bootAnimDone = true;
+volatile int bootAnimCycles = 0;   // 7.1.0 : tours complets du defilement (2 au minimum avant l'affichage)
 void bootAnimTask(void*) {
   int off = 0;
   while (bootAnimRun) {
     bootAnimFrame(off);
     off = (off + BOOT_STEP) % (BOOT_LOGOS * BOOT_PITCH);
+    if (off == 0) bootAnimCycles++;
     vTaskDelay(pdMS_TO_TICKS(25));
   }
   bootAnimDone = true;
@@ -165,10 +149,12 @@ void bootAnimTask(void*) {
 void bootAnimStart() {
   dma->fillScreen(0);
   dma->show(true);
-  bootAnimRun = true; bootAnimDone = false;
+  bootAnimRun = true; bootAnimDone = false; bootAnimCycles = 0;
   xTaskCreatePinnedToCore(bootAnimTask, "bootAnim", 4096, NULL, 1, NULL, 0);
 }
 void bootAnimStop() {
+  unsigned long tw = millis();
+  while (bootAnimCycles < 2 && millis() - tw < 30000) delay(20);   // 7.1.0 : deux tours complets des logos
   bootAnimRun = false;
   unsigned long t0 = millis();
   while (!bootAnimDone && millis() - t0 < 500) delay(5);
@@ -188,18 +174,18 @@ void setup() {
   initPanel();
   dma->fillScreen(0);
   dma->show(true);
-  bootWifiDraw(false, 0);   // TDS + WiFi blancs : pas encore connecte
+  bootTdsDraw(0, false);   // logo TDS blanc : pas encore connecte
   unsigned long tBoot = millis();
 
   // Tente la connexion au reseau enregistre. Si echec -> portail de config.
   if (!connectSTA()) {
-    bootWifiScreen(false);   // logo blanc complet : non connecte
+    bootWifiScreen(false);   // logo TDS blanc : non connecte
     delay(800);
     logAdd("Connexion impossible -> portail de configuration");
     startConfigPortal();
     return;   // on reste en mode AP ; loop() gere DNS + serveur
   }
-  bootWifiScreen(true);    // TDS + WiFi bleus : connecte
+  bootWifiScreen(true);    // logo TDS bleu : connecte
   delay(700);
   logAdd("[t+" + String(millis() - tBoot) + "ms] WiFi connecte, IP " + WiFi.localIP().toString());
 
@@ -312,6 +298,7 @@ void setup() {
   // bloque plus de 2 minutes sans revenir (vraiment coince, pas juste lent),
   // l'appareil redemarre tout seul au lieu d'exiger une intervention manuelle.
   xTaskCreatePinnedToCore(netTask, "netTask", 12288, NULL, 1, NULL, 0);
+  xTaskCreatePinnedToCore(scrollTask, "scroll", 8192, NULL, 2, NULL, 1);   // 7.1.0 : defilement
 }
 
 // Vrai si au moins un match est actuellement en direct. Lu par netTask,
@@ -479,6 +466,29 @@ static void scheduleTick(unsigned long now) {
   prevIn = in;
 }
 
+// 7.1.0 : tache de defilement (coeur 1, priorite au-dessus de loop) : une image a intervalle fixe,
+// la bande avance d'un pas exact par image. Rend l'ecran a loop() pour les animations, l'adresse,
+// la meteo plein ecran, l'ecran eteint et le mode rotation. Laisse toujours un peu de temps a loop().
+static bool scrollWanted() {
+  return cfgScroll && screenOn() && anySportOn() && !wxOvrOn && !anim.active && !goalReq.pending && !identUntil && !otaActive;
+}
+void scrollTask(void*) {
+  TickType_t last = xTaskGetTickCount();
+  for (;;) {
+    if (!scrollWanted()) {
+      if (scrollOwns) { scrollOwns = false; dirty = true; }
+      vTaskDelay(pdMS_TO_TICKS(40)); last = xTaskGetTickCount(); continue;
+    }
+    if (!scrollOwns) { scrollOwns = true; vTaskDelay(pdMS_TO_TICKS(60)); last = xTaskGetTickCount(); }   // loop() finit son image
+    int step = cfgScrollSpd > 30 ? 2 : 1;
+    TickType_t per = pdMS_TO_TICKS(max(1, 1000 * step / (int)cfgScrollSpd));
+    if (render()) { dma->show(); scrollPos += step; }
+    TickType_t nowT = xTaskGetTickCount();
+    if (nowT - last >= per) { last = nowT; vTaskDelay(1); }          // image trop lente : on cede quand meme le processeur
+    else vTaskDelayUntil(&last, per);
+  }
+}
+
 void loop() {
   // ----- Mode portail de configuration -----
   if (apMode) {
@@ -546,12 +556,15 @@ void loop() {
     xSemaphoreGive(dataMutex);
   }
 
+  wxOverride();                 // meteo plein ecran : s'eteint seule a l'echeance
+  if (scrollOwns) return;       // 7.1.0 : defilement : scrollTask a l'ecran pour elle seule (meteo, chrono, rendu)
+
   // Animation limitee a PLUIE/BRUINE, NEIGE et SOLEIL (mouvement utile :
   // gouttes qui tombent, flocons qui volent, rayons qui pulsent). Lune/nuage/orage restent
   // statiques pour eviter le scintillement (pas de double buffering avec 4
   // panneaux). weatherVisible approxime les cas ou la meteo apparait a l'ecran.
   {
-    bool weatherVisible = cfgForceWeather || (rotCount < 3);
+    bool weatherVisible = cfgForceWeather || (rotCount < 3) || wxOvrOn;
     int cat = wxValid ? wxCategory(wxCode, wxIsDay) : WX_CLOUD;
     if (screenOn() && weatherVisible && (cat == WX_RAIN || cat == WX_SNOW || cat == WX_SUN) &&
         now - lastAnim >= 180) {
@@ -560,6 +573,7 @@ void loop() {
       renderWeatherOnly();   // redessine SEULEMENT le(s) panneau(x) meteo, pas tout l'ecran
     }
   }
+
 
   // Chrono NHL live : verifie 4x/s, ne redessine que quand la seconde change.
   if (now - lastClockTick >= 250) {

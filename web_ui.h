@@ -52,7 +52,7 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
 .p-err{background:var(--err);color:var(--onErr)}
 #t_reboot{background:#af1e2d!important;color:#fff!important}
 .seg{display:flex;border:1px solid #8a9199;border-radius:999px;overflow:hidden}
-.seg button{border:none;background:transparent;color:var(--txt);font-size:14px;font-weight:500;padding:8px 18px;cursor:pointer}
+.seg button{white-space:nowrap;border:none;background:transparent;color:var(--txt);font-size:14px;font-weight:500;padding:8px 18px;cursor:pointer}
 .seg button+button{border-left:1px solid #8a9199}
 .seg button.on{background:var(--tonal);color:var(--pri)}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:4px 0 6px}
@@ -205,6 +205,8 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 .nI.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .nI i{width:26px;text-align:center;font-style:normal;font-size:18px;flex:none}
 .nI .lt{width:26px;height:26px;border-radius:7px;padding:2px}
+.nR{display:flex;align-items:center}.nR .nI{flex:1;min-width:0}.nR .sw{transform:scale(.72);margin:0 -4px 0 -6px}
+body.ly2 .nR{flex:none}body.ly2 .nR .sw{display:none}
 .nG{font-size:12px;font-weight:500;color:var(--mut);letter-spacing:.08em;margin:16px 12px 4px}
 body.ly1 .back,body.ly2 .back,body.ly1 .qk,body.ly2 .qk,body.ly1 #hdLg{display:none!important}
 body.ly1 #navB{display:flex;width:44px;height:44px;border:none;border-radius:22px;background:transparent;color:var(--txt);
@@ -541,6 +543,15 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   </div>
   <div class="row"><label id="t_wxcity">Ville de la météo</label>
     <input type="text" id="wxCity" maxlength="39" onchange="setCity()"></div>
+  <div class="row thR"><div><label id="t_wxm">Prévisions sans sports</label><div class="hint" id="t_wxmd">Quand tous les sports sont éteints</div></div>
+    <div class="seg"><button id="wmD" onclick="setWxm(0)">3 jours</button><button id="wmH" onclick="setWxm(1)">Horaire</button></div></div>
+</div>
+<div class="card">
+  <div class="row"><div><label id="t_wxo">Météo plein écran</label><div class="hint" id="wxoInfo"></div></div>
+    <label class="sw"><input type="checkbox" id="wxOvr" onchange="setWxo(this.checked?1:0)"><span class="sl"></span></label></div>
+  <div class="row"><label id="t_wxod">Durée</label><span class="val" id="wxov">-</span></div>
+  <input type="range" id="wxom" min="5" max="120" step="5" oninput="wxov.textContent=this.value+' min'" onchange="set('wxomin',this.value)">
+  <div class="pills" style="margin-top:12px"><button class="pill p-ton" id="t_wxof" onclick="setWxo(2)">Afficher jusqu'à désactivation</button></div>
   <div class="hint" id="wxinfo"></div>
 </div>
 </div>
@@ -550,6 +561,11 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_speed">Vitesse de rotation</label><span class="val" id="sv">-</span></div>
   <input type="range" id="speed" min="3" max="30" oninput="sv.textContent=this.value+' s'"
          onchange="set('speed',this.value)">
+  <div class="row thR" style="margin-top:18px"><label id="t_dmode">Affichage des matchs</label>
+    <div class="seg"><button id="dmR" onclick="setScr(0)">Rotation</button><button id="dmS" onclick="setScr(1)">Défilement</button></div></div>
+  <div id="scrBox"><div class="row"><label id="t_sspd">Vitesse du défilement</label><span class="val" id="ssv">-</span></div>
+  <input type="range" id="sspd" min="10" max="60" step="5" oninput="ssv.textContent=this.value+' px/s'"
+         onchange="set('sspd',this.value)"></div>
   <div class="row" style="margin-top:18px"><label id="t_bright">Luminosité</label><span class="val" id="bv">-</span></div>
   <input type="range" id="bright" min="0" max="100" oninput="bv.textContent=this.value+'%'"
          onchange="set('bright',Math.max(5,Math.round(this.value/100*255)))">
@@ -748,7 +764,10 @@ const TR={
   t_favNc0:["Équipe favorite","Favorite team"],t_favNc1:["Équipe favorite","Favorite team"],t_favNc2:["Équipe favorite","Favorite team"],t_favNc3:["Équipe favorite","Favorite team"],t_favNc4:["Équipe favorite","Favorite team"],t_favNc6:["Équipe favorite","Favorite team"],
   t_liveNcaa:["Matchs en direct seulement","Live games only"],
   t_altLogoNhl:["Logos alternatifs","Alternate logos"],
-  t_speed:["Vitesse de rotation","Rotation speed"],
+  t_speed:["Vitesse de rotation","Rotation speed"], t_dmode:["Affichage des matchs","Game display"], dmR:["Rotation","Rotation"], dmS:["Défilement","Scrolling"],
+  t_sspd:["Vitesse du défilement","Scrolling speed"], t_wxm:["Prévisions sans sports","Forecast without sports"],
+  t_wxmd:["Quand tous les sports sont éteints, ou en plein écran","When every sport is off, or full screen"], wmD:["3 jours","3 days"], wmH:["Horaire","Hourly"],
+  t_wxo:["Météo plein écran","Full-screen weather"], t_wxod:["Durée","Duration"], t_wxof:["Afficher jusqu'à désactivation","Show until turned off"],
   t_ota:["Mise à jour manuelle","Manual update"],
   t_reboot:["Redémarrer","Reboot"],
   t_wifi:["Reconfigurer le WiFi","Reconfigure WiFi"],
@@ -877,6 +896,19 @@ function applyLang(){
   navRender();
 }
 function setLang(l){ lang=l; applyLang(); set('lang',l); }
+function scrShow(v){ dmR.classList.toggle('on',!v); dmS.classList.toggle('on',v); scrBox.style.display=v?'':'none'; }
+function setScr(v){ scrShow(!!v); set('scroll',v); }
+function wxmShow(v){ wmD.classList.toggle('on',v==0); wmH.classList.toggle('on',v==1); }
+function setWxm(v){ wxmShow(v); set('wxmode',v); }
+let lastNavSp='';
+function wxoShow(s){
+  wxOvr.checked=s.wxo>0;
+  if(document.activeElement!==wxom&&s.wxomin){ wxom.value=s.wxomin; wxov.textContent=s.wxomin+' min'; }
+  wxoInfo.textContent=s.wxo==2?(lang==0?'Jusqu’à désactivation':'Until turned off'):s.wxo==1?(lang==0?'Encore ':'')+Math.ceil(s.wxol/60)+(lang==0?' min':' min left'):'';
+}
+function setWxo(v){ set('wxovr',v); if(lastState){ lastState.wxo=v; lastState.wxol=(+wxom.value)*60; wxoShow(lastState); } }
+const SPID=['spNhl','spMlb','spNfl','spNba','spNcaa','spPwhl','spCfl','spEpl'];
+function navSp(k,v){ const el=document.getElementById(SPID[k]); el.checked=v; set(SPID[k],v?1:0); }
 function setTh(t){ localStorage.th=t; document.body.classList.toggle('lite',t==1); thD.classList.toggle('on',t!=1); thL.classList.toggle('on',t==1); applyCol(); }
 function setSk(k){ localStorage.sk=k; ['skA','skG','skM','skP'].forEach((id,i)=>{ document.body.classList.toggle('t'+i,i&&k==i); window[id].classList.toggle('on',k==i); }); applyCol(); }
 function setLy(k){ localStorage.ly=k; ['lyA','lyS','lyT'].forEach((id,i)=>{ document.body.classList.toggle('ly'+i,i&&k==i); window[id].classList.toggle('on',k==i); }); navT(0); if(window.navOk) navRender(); }
@@ -888,7 +920,9 @@ function navRender(){
   let o='<div class="nT"><img src="/icon.svg" alt="">'+TRX.home[lang]+'</div><div class="nG">'+TRX.nGen[lang]+'</div>'+it('','<i>&#8962;</i>',TRX.nHome[lang]);
   o+=it('meteo','<i>&#9728;</i>',TRX.meteo[lang])+it('param','<i>&#9881;</i>',TRX.param[lang]);
   o+='<div class="nG">'+TRX.nLg[lang]+'</div>'+it('sports','<i>&#9638;</i>',TRX.nAll[lang]);
-  for(const k of lgOrd) o+=it(SPV[k],'<span class="lt lg-'+LGC[k]+'"></span>',LG[k][lang]);
+  for(const k of lgOrd){ const on=document.getElementById(SPID[k]).checked;
+    o+='<div class="nR">'+it(SPV[k],'<span class="lt lg-'+LGC[k]+'"></span>',LG[k][lang])+
+      '<label class="sw"><input type="checkbox"'+(on?' checked':'')+' onchange="navSp('+k+',this.checked)"><span class="sl"></span></label></div>'; }
   nav.innerHTML=o;
   const a=nav.querySelector('.on'); if(a&&nav.scrollWidth>nav.clientWidth) nav.scrollLeft=a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2;
 }
@@ -1067,6 +1101,9 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   if(document.activeElement!==bright){ bright.value=Math.round(s.bright/255*100);bv.textContent=bright.value+'%'; }
   if(document.activeElement!==speed){ speed.value=s.speed;sv.textContent=s.speed+' s'; }
   document.getElementById('screen').checked=s.screen;wxforce.checked=s.wxforce;
+  scrShow(!!s.scroll); wxmShow(s.wxmode|0); wxoShow(s);
+  if(lastNavSp!==[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl].join()){ lastNavSp=[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl].join(); navRender(); }
+  if(document.activeElement!==sspd&&s.sspd){ sspd.value=s.sspd; ssv.textContent=s.sspd+' px/s'; }
   if(typeof s.wildcard!=='undefined') wildcard.checked=s.wildcard;
   if(typeof s.wcNhl!=='undefined') wcNhl.checked=s.wcNhl;
   spMlb.checked=s.spMlb;spNhl.checked=s.spNhl;
