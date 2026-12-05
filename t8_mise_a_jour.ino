@@ -140,12 +140,30 @@ static bool fwRetryActivate() {
   if (p.begin("diag", false)) { p.putString("maj", d); p.end(); }
   return eb == ESP_OK;
 }
+// Tout debut du demarrage : active la mise a jour refusee avant le redemarrage (5.5.2), puis redemarre dessus.
+// En cas d'echec, demarrage normal sur la version actuelle ; fwDiagBoot le note au journal.
+void fwActivateAtBoot() {
+  Preferences p;
+  if (!p.begin("diag", false)) return;
+  if (p.getBool("act", false)) {
+    p.remove("act");
+    const esp_partition_t* nxt = esp_ota_get_next_update_partition(NULL);
+    esp_err_t e = nxt ? esp_ota_set_boot_partition(nxt) : ESP_ERR_NOT_FOUND;
+    p.putString("act2", e == ESP_OK ? "activation reussie au demarrage" : String("activation au demarrage : ") + esp_err_to_name(e));
+    p.end();
+    if (e == ESP_OK) { delay(100); ESP.restart(); }
+    return;
+  }
+  p.end();
+}
 // Au demarrage : diagnostic d'un refus d'avant le redemarrage (une seule fois).
 void fwDiagBoot() {
   Preferences p;
   if (!p.begin("diag", false)) return;
   String d = p.getString("maj", "");
   if (d.length()) { logAdd("Avant redemarrage : " + d); p.remove("maj"); }
+  d = p.getString("act2", "");
+  if (d.length()) { logAdd("MAJ: " + d); p.remove("act2"); }
   p.end();
 }
 
@@ -242,7 +260,16 @@ void fwInstall() {
     else {
       fwLogUpdateErr();
       if (fwRetryActivate()) { ok = true; logAdd("MAJ: activation reussie au 2e essai"); }
-      else { why = "firmware refuse par le verificateur"; whyCode = FW_E_INVALID; Update.abort(); }
+      else {
+        // 5.5.2 : image bien ecrite (SHA bonne) mais validation en echec apres un long temps de marche
+        // (diag : verif image ESP_FAIL). Elle passe au demarrage : on redemarre et fwActivateAtBoot l'active.
+        Update.abort();
+        Preferences p;
+        if (p.begin("diag", false)) { p.putBool("act", true); p.end(); }
+        logAdd("MAJ: activation reportee au redemarrage");
+        delay(500);
+        cleanRestart();
+      }
     }
   }
 

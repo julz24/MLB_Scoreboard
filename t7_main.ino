@@ -158,6 +158,7 @@ void bootAnimStop() {
 }
 
 void setup() {
+  fwActivateAtBoot();   // mise a jour refusee avant le redemarrage : activee ici, memoire encore vierge
   Serial.begin(115200);
   delay(300);
   dataMutex = xSemaphoreCreateMutex();

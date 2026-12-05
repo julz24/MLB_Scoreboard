@@ -10,7 +10,10 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0f1114;--card:#1a1d21;--line:#30343a;--txt:#e3e5e8;--mut:#a7adb5;--pri:#9ecaff;
---tile:#0f4a80;--tileIc:#d4e8ff;--tonal:#2c3a4b;--err:#ffb4ab;--onErr:#690005;--field:#23272c}
+--tile:#0f4a80;--tileIc:#d4e8ff;--tonal:#2c3a4b;--err:#ffb4ab;--onErr:#690005;--field:#23272c;--onPri:var(--onPri);
+--lv:#7fb8ff;--fin:#ff8a80;--act:#ffffff14}
+body.lite{--bg:#f3f5f8;--card:#fff;--line:#d9dee4;--txt:#16181b;--mut:#5b626b;--pri:#0b5cad;--tonal:#dce8f5;--err:#b3261e;
+--onErr:#fff;--field:#eef1f5;--onPri:#fff;--lv:#0b5cad;--fin:#c62828;--act:#0000000f}
 *{box-sizing:border-box;font-family:Roboto,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
 body{margin:0 auto;max-width:560px;padding:16px;background:var(--bg);color:var(--txt)}
 header{display:flex;align-items:center;gap:6px;margin:4px 0 18px;min-height:44px}
@@ -18,7 +21,7 @@ h1{font-size:22px;font-weight:500;margin:0}
 h2{font-size:20px;font-weight:500;margin:0 0 14px}
 .back{width:44px;height:44px;border-radius:22px;border:none;background:transparent;color:var(--txt);
       font-size:26px;line-height:1;cursor:pointer;display:none;padding:0;margin-left:-8px}
-.back:active{background:#ffffff14}
+.back:active{background:var(--act)}
 .view{display:none}.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px 20px;margin-bottom:14px}
 .ic{width:56px;height:56px;border-radius:16px;background:var(--tile);display:flex;align-items:center;justify-content:center;flex:none}
@@ -36,10 +39,10 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
   padding:10px 12px;background:var(--field);color:var(--txt)}
 .sw{display:inline-block;position:relative;width:52px;height:32px;flex:none}
 .sw input{opacity:0;width:0;height:0}
-.sl{position:absolute;inset:0;background:#2b2f34;border:2px solid #8a9199;border-radius:16px;transition:.2s;cursor:pointer}
+.sl{position:absolute;inset:0;background:var(--field);border:2px solid #8a9199;border-radius:16px;transition:.2s;cursor:pointer}
 .sl:before{content:"";position:absolute;width:16px;height:16px;left:6px;top:6px;background:#8a9199;border-radius:50%;transition:.2s}
 .sw input:checked+.sl{background:var(--pri);border-color:var(--pri)}
-.sw input:checked+.sl:before{transform:translateX(20px);width:24px;height:24px;left:2px;top:2px;background:#003258}
+.sw input:checked+.sl:before{transform:translateX(20px);width:24px;height:24px;left:2px;top:2px;background:var(--onPri)}
 .kv{display:grid;grid-template-columns:auto 1fr;column-gap:24px;row-gap:12px;font-size:15px}
 .kv .k{color:var(--mut)}
 .pills{display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
@@ -54,7 +57,7 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:4px 0 6px}
 .days button{width:100%;max-width:42px;aspect-ratio:1;justify-self:center;padding:0;border-radius:50%;border:1px solid #8a9199;
   background:transparent;color:var(--txt);font-size:14px;font-weight:500;cursor:pointer}
-.days button.on{background:var(--pri);border-color:var(--pri);color:#003258}
+.days button.on{background:var(--pri);border-color:var(--pri);color:var(--onPri)}
 .chip{border:1px solid #8a9199;border-radius:999px;background:transparent;color:var(--txt);font-size:14px;font-weight:500;padding:6px 16px;cursor:pointer}
 .chip.on{background:var(--tonal);color:var(--pri)}
 .segw button{flex:1;padding:10px 0}
@@ -76,7 +79,7 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
 .pinO i{position:relative;width:20px;height:20px;border:2px solid #8a9199;border-radius:5px;flex:none}
 .pinO:disabled i{opacity:.4}
 .pinO.on i{background:var(--pri);border-color:var(--pri)}
-.pinO.on i:after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #003258;border-width:0 2px 2px 0;transform:rotate(45deg)}
+.pinO.on i:after{content:"";position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid var(--onPri);border-width:0 2px 2px 0;transform:rotate(45deg)}
 .hn{font-size:13px;color:var(--mut);margin-top:2px}
 .hint a{color:var(--pri)}
 .hint.warn{color:var(--err)}
@@ -89,7 +92,7 @@ select.tm{width:auto;padding:8px 10px}
 .lgG{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .lgT{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:20px;
   padding:10px;cursor:pointer;color:var(--txt);text-align:left;font:inherit}
-.lgT:active{background:#22262b}
+.lgT:active{background:var(--act)}
 .lgI{display:block;width:100%;aspect-ratio:4/3;border-radius:14px;background:#fff no-repeat center;
   background-size:contain;background-origin:content-box;padding:14% 18%}
 .lgT.off .lgI{opacity:.45}
@@ -124,13 +127,13 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .gmh .sec{margin:0;flex:1;font-size:16px;letter-spacing:0;color:var(--txt)}
 .arr{width:38px;height:38px;border-radius:19px;border:1px solid #8a9199;background:transparent;color:var(--txt);
   font-size:24px;line-height:1;cursor:pointer;padding:0 0 3px;flex:none}
-.arr:active{background:#ffffff14}
+.arr:active{background:var(--act)}
 .arr:disabled{opacity:.3;cursor:default}
 .gms{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;padding:2px}
 .gms::-webkit-scrollbar{display:none}
 .gt{flex:0 0 calc(50% - 5px);background:var(--field);border:2px solid transparent;border-radius:18px;padding:10px 12px;
   cursor:pointer;scroll-snap-align:start;user-select:none}
-.gt:active{background:#2a2f35}
+.gt:active{background:var(--act)}
 .gt.sent{border-color:var(--pri)}
 .gr{display:flex;align-items:center;gap:10px;margin:3px 0}
 .gr canvas{width:32px;height:32px;image-rendering:pixelated;background:#000;border-radius:8px;flex:none}
@@ -154,17 +157,17 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 #hdLg{width:48px;height:48px;border-radius:12px;margin-right:8px}
 #hdr b{color:var(--pri)}#hdr i{font-style:normal;font-weight:300}
 #homeFw{flex:none;border:none;border-radius:10px;background:var(--tonal);color:var(--pri);font-size:13px;font-weight:500;padding:7px 11px;cursor:pointer}
-#homeFw.new{background:var(--pri);color:#003258}
+#homeFw.new{background:var(--pri);color:var(--onPri)}
 #pv{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:10px}
 .pvR{display:flex;align-items:center;gap:8px;margin-top:10px}
-.pvC{flex:1;display:flex;flex-wrap:wrap;gap:6px}
-.pvC span{border:1px solid var(--line);border-radius:8px;padding:5px 9px;font-size:12px;font-weight:500;color:var(--mut)}
-.pvC b{color:var(--pri);margin-right:3px}
-.pvC .on{color:#9be7a6;border-color:#2f5f3a;cursor:pointer}.pvC .off{color:var(--err);cursor:pointer}
+.pvC{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--field)}
+.pvC span{padding:7px 9px;font-size:12px;font-weight:500;border-left:1px solid var(--line);cursor:pointer;color:var(--txt)}
+.pvC .on{border:0;background:#c4eed0;color:#0b3d1a}.pvC .off{border:0;background:var(--err);color:var(--onErr)}
+.pvC .s1{color:var(--lv)}.pvC .s2{color:var(--fin)}
 .qk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:14px}
 .qb{display:flex;flex-direction:column;align-items:center;gap:8px;padding:14px 6px;background:var(--card);border:1px solid var(--line);
   border-radius:20px;color:var(--txt);font-size:13px;font-weight:500;cursor:pointer}
-.qb:active{background:#22262b}
+.qb:active{background:var(--act)}
 .qb .ic{width:44px;height:44px;border-radius:14px}.qb .ic svg{width:24px;height:24px}
 .upH{display:flex;align-items:center;gap:10px;margin:14px 4px 6px}
 .upH:first-of-type{margin-top:4px}
@@ -188,7 +191,7 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 #pkDlg h3{margin:0;padding:18px 20px 10px;font-size:18px;font-weight:500}
 .pkl{max-height:65vh;overflow-y:auto;padding:0 10px 12px}
 .pko{display:flex;align-items:center;gap:14px;padding:8px 10px;border-radius:14px;cursor:pointer;font-size:15px}
-.pko:active{background:#ffffff14}
+.pko:active{background:var(--act)}
 .pko.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .pko canvas{width:34px;height:34px;border-radius:8px}
 </style></head><body>
@@ -504,6 +507,9 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
   <div class="row"><label id="t_lang">Langue</label>
     <div class="seg"><button id="langFR" onclick="setLang(0)">FR</button><button id="langEN" onclick="setLang(1)">EN</button></div>
   </div>
+  <div class="row"><label id="t_theme">Thème</label>
+    <div class="seg"><button id="thD" onclick="setTh(0)">Sombre</button><button id="thL" onclick="setTh(1)">Clair</button></div>
+  </div>
 </div>
 
 <div class="card">
@@ -588,7 +594,6 @@ LAR:"Rams",LV:"Raiders",MIA:"Dolphins",MIN:"Vikings",NE:"Patriots",NO:"Saints",
 NYG:"Giants",NYJ:"Jets",PHI:"Eagles",PIT:"Steelers",SEA:"Seahawks",SF:"49ers",
 TB:"Buccaneers",TEN:"Titans",WSH:"Commanders"};
 
-// Abreviations ESPN (celles que renvoie l'API : GS, NY, NO, SA, UTAH, WSH...).
 const NBA_TEAMS={ATL:"Hawks",BOS:"Celtics",BKN:"Nets",CHA:"Hornets",CHI:"Bulls",CLE:"Cavaliers",
 DAL:"Mavericks",DEN:"Nuggets",DET:"Pistons",GS:"Warriors",HOU:"Rockets",IND:"Pacers",
 LAC:"Clippers",LAL:"Lakers",MEM:"Grizzlies",MIA:"Heat",MIL:"Bucks",MIN:"Timberwolves",
@@ -598,23 +603,20 @@ POR:"Trail Blazers",SAC:"Kings",SA:"Spurs",TOR:"Raptors",UTAH:"Jazz",WSH:"Wizard
 const NCAA_CONF=[["BC","CLEM","DUKE","FSU","GT","MIA","NCST","PITT","SMU","STAN","SYR","UVA","VT","WAKE","CAL","LOU","UNC"],["ARIZ","ASU","BAY","BYU","CIN","COLO","HOU","ISU","KU","KSU","OKST","TCU","TTU","UCF","UTAH","WVU"],["ILL","IU","IOWA","MD","MICH","MSU","MINN","NEB","NU","OSU","ORE","PSU","PUR","RUTG","UCLA","USC","WASH","WIS"],["ALA","ARK","AUB","FLA","UGA","UK","LSU","MSST","MIZ","OU","MISS","SC","TENN","TEX","VAN","TA&M"],["BOIS","CSU","FRES","ORST","SDSU","TXST","USU","WSU"],["AFA","APP","ARST","CLT","CCU","DEL","ECU","FIU","FAU","GASO","GAST","HAW","JXST","JMU","KENN","LIB","UL","LT","MRSH","MEM","MTSU","MOST","NEV","UNM","NMSU","NDSU","UNT","NIU","ND","RICE","SHSU","SJSU","USA","USF","USM","TEM","TROY","TULN","TLSA","UAB","CONN","ULM","UNLV","UTEP","UTSA","WKU","WYO"]];
 const NCAA_TEAMS={"BC":"Boston College","CLEM":"Clemson","DUKE":"Duke","FSU":"Florida State","GT":"Georgia Tech","MIA":"Miami","NCST":"NC State","PITT":"Pittsburgh","SMU":"SMU","STAN":"Stanford","SYR":"Syracuse","UVA":"Virginia","VT":"Virginia Tech","WAKE":"Wake Forest","CAL":"California","LOU":"Louisville","UNC":"North Carolina","ARIZ":"Arizona","ASU":"Arizona State","BAY":"Baylor","BYU":"BYU","CIN":"Cincinnati","COLO":"Colorado","HOU":"Houston","ISU":"Iowa State","KU":"Kansas","KSU":"Kansas State","OKST":"Oklahoma State","TCU":"TCU","TTU":"Texas Tech","UCF":"UCF","UTAH":"Utah","WVU":"West Virginia","ILL":"Illinois","IU":"Indiana","IOWA":"Iowa","MD":"Maryland","MICH":"Michigan","MSU":"Michigan State","MINN":"Minnesota","NEB":"Nebraska","NU":"Northwestern","OSU":"Ohio State","ORE":"Oregon","PSU":"Penn State","PUR":"Purdue","RUTG":"Rutgers","UCLA":"UCLA","USC":"USC","WASH":"Washington","WIS":"Wisconsin","ALA":"Alabama","ARK":"Arkansas","AUB":"Auburn","FLA":"Florida","UGA":"Georgia","UK":"Kentucky","LSU":"LSU","MSST":"Mississippi State","MIZ":"Missouri","OU":"Oklahoma","MISS":"Ole Miss","SC":"South Carolina","TENN":"Tennessee","TEX":"Texas","VAN":"Vanderbilt","TA&M":"Texas A&M","BOIS":"Boise State","CSU":"Colorado State","FRES":"Fresno State","ORST":"Oregon State","SDSU":"San Diego State","TXST":"Texas State","USU":"Utah State","WSU":"Washington State","AFA":"Air Force","APP":"App State","ARST":"Arkansas State","CLT":"Charlotte","CCU":"Coastal Carolina","DEL":"Delaware","ECU":"East Carolina","FIU":"FIU","FAU":"Florida Atlantic","GASO":"Georgia Southern","GAST":"Georgia State","HAW":"Hawai'i","JXST":"Jacksonville State","JMU":"James Madison","KENN":"Kennesaw State","LIB":"Liberty","UL":"Louisiana","LT":"Louisiana Tech","MRSH":"Marshall","MEM":"Memphis","MTSU":"Middle Tennessee","MOST":"Missouri State","NEV":"Nevada","UNM":"New Mexico","NMSU":"New Mexico State","NDSU":"North Dakota State","UNT":"North Texas","NIU":"Northern Illinois","ND":"Notre Dame","RICE":"Rice","SHSU":"Sam Houston","SJSU":"San José State","USA":"South Alabama","USF":"South Florida","USM":"Southern Miss","TEM":"Temple","TROY":"Troy","TULN":"Tulane","TLSA":"Tulsa","UAB":"UAB","CONN":"UConn","ULM":"UL Monroe","UNLV":"UNLV","UTEP":"UTEP","UTSA":"UTSA","WKU":"Western Kentucky","WYO":"Wyoming"};
 
-// Codes HockeyTech (HomeCode/VisitorCode), verifies dans l'API pour la saison 2026-27.
 const PWHL_TEAMS={BOS:"Boston Fleet",MIN:"Minnesota Frost",MTL:"Montréal Victoire",
 NY:"New York Sirens",OTT:"Ottawa Charge",SEA:"Seattle Torrent",TOR:"Toronto Sceptres",
 VAN:"Vancouver Goldeneyes",DET:"Detroit Clutch",HAM:"Hamilton Havoc",SJ:"San Jose Sea Lions",VGS:"Vegas Vanguards"};
 
-// Codes du flux cfl.ca (shortName), les memes que le classement api.stats.cfl.ca.
 const CFL_TEAMS={BC:"BC Lions",CGY:"Calgary Stampeders",EDM:"Edmonton Elks",HAM:"Hamilton Tiger-Cats",
 MTL:"Montréal Alouettes",OTT:"Ottawa Redblacks",SSK:"Saskatchewan Roughriders",TOR:"Toronto Argonauts",WPG:"Winnipeg Blue Bombers"};
-// Abreviations ESPN (soccer/eng.1), saison 2026-2027.
 const EPL_TEAMS={ARS:"Arsenal",AVL:"Aston Villa",BOU:"Bournemouth",BRE:"Brentford",BHA:"Brighton & Hove Albion",
 CHE:"Chelsea",COV:"Coventry City",CRY:"Crystal Palace",EVE:"Everton",FUL:"Fulham",HUL:"Hull City",IPS:"Ipswich Town",
 LEE:"Leeds United",LIV:"Liverpool",MNC:"Manchester City",MAN:"Manchester United",NEW:"Newcastle United",
 NFO:"Nottingham Forest",SUN:"Sunderland",TOT:"Tottenham Hotspur"};
 
-// Dictionnaire de traduction [FR, EN]
 const TR={
   t_lang:["Langue","Language"],
+  t_theme:["Thème","Theme"], thD:["Sombre","Dark"], thL:["Clair","Light"],
   t_bright:["Luminosité","Brightness"],
   t_screen:["Écran allumé","Screen on"],
   t_sched:["Cédule","Schedule"],
@@ -765,9 +767,6 @@ const TRX={
 let lang=0;   // 0=FR, 1=EN
 let lastState=null;
 
-// ---- Navigation : accueil + 3 pages, par le #hash (le bouton retour du telephone fonctionne) ----
-// Les sous-pages des sports (#nhl, #mlb...) s'ouvrent depuis les tuiles de la page Sports ; leur
-// bouton retour ramene a la page Sports.
 const SPV=['nhl','mlb','nfl','nba','ncaa','pwhl','cfl','epl'];
 const VIEWS=['sports','meteo','param'].concat(SPV);
 function curView(){ const h=location.hash.replace('#',''); return VIEWS.includes(h)?h:''; }
@@ -805,10 +804,11 @@ function applyLang(){
   if(bdJson) bdRender();
 }
 function setLang(l){ lang=l; applyLang(); set('lang',l); }
+function setTh(t){ localStorage.th=t; document.body.classList.toggle('lite',t==1); thD.classList.toggle('on',t!=1); thL.classList.toggle('on',t==1); }
+setTh(+localStorage.th||0);
 
 function set(k,v){fetch('/api/set?'+k+'='+encodeURIComponent(v)+'&_='+Date.now(),{cache:'no-store'})}   // encode : TA&M arrivait coupe en "TA"
 
-// ---- Cedule : jours en bits (0 = dimanche), heures en minutes depuis minuit ----
 const SCH_DAYS=[['D','S'],['L','M'],['M','T'],['M','W'],['J','T'],['V','F'],['S','S']];
 const SCH_NAMES=[['dimanche','Sunday'],['lundi','Monday'],['mardi','Tuesday'],['mercredi','Wednesday'],['jeudi','Thursday'],['vendredi','Friday'],['samedi','Saturday']];
 let schDays=127;
@@ -869,11 +869,7 @@ function sigTxt(r){
   return 'WiFi · '+r+' dBm ('+q[lang]+')';
 }
 
-// Une liste deroulante n'est reconstruite que si son contenu change : sinon le
-// rafraichissement aux 5 s refermait la liste pendant qu'on la consultait.
 function fillSel(sel, html){ if(sel.dataset.h!==html){ sel.innerHTML=html; sel.dataset.h=html; } }
-// Libelle du toggle CFP/AP : le classement choisi ; si celui reellement charge differe (CFP pas encore
-// publie, ou retelechargement en cours apres le changement), on l'indique.
 function rkLbl(){
   const want=rkCfp.checked?'cfp':'ap', got=(lastState&&lastState.top25Poll)||'';
   let t=lang==0?'Classement '+want.toUpperCase():want.toUpperCase()+' ranking';
@@ -923,7 +919,6 @@ function applyDynamic(s){
   for(const [ab,name] of sortedEpl)o7+=`<option value="${ab}" ${ab==favEplVal?'selected':''}>${name}</option>`;
   fillSel(favEpl,o7);
 
-  // Un menu "Équipe favorite" par conference (0-4) et un pour les equipes hors conference (6, liste NCAA_CONF[5])
   for(const k of [0,1,2,3,4,6]){
     const cur=s['favNc'+k]||"";
     let opts='<option value="" '+(cur==""?'selected':'')+'>'+TRX.noneFav[lang]+'</option>';
@@ -972,8 +967,6 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   altRender();
   pkSync();
 })}
-// ---- Mise a jour du firmware ----
-// fwStat : 0 rien, 1 verification, 2 a jour, 3 disponible, 4 installation, 5 erreur
 let fwState=null;
 function showFw(s){
   fwState=s;
@@ -986,13 +979,12 @@ function showFw(s){
   sysFw.textContent=t;
   homeFw.textContent='v'+s.fw+(s.fwStat==3?' \u2192 '+s.fwLatest:'');
   homeFw.title=s.fwStat==3?TRX.fwAvail[lang]+' v'+s.fwLatest:TRX.homeFw[lang]+' '+s.fw;
-  pvChipsSet(s);
+  pvChipsSet();
   homeFw.classList.toggle('new',s.fwStat==3);
   fwInstBtn.style.display = s.fwStat==3 ? 'inline-block' : 'none';
   fwInstBtn.textContent = TRX.fwInstall[lang]+' v'+s.fwLatest;
   fwCheckBtn.disabled = (s.fwStat==1 || s.fwStat==4);
 }
-// Nouveautes de la derniere version publiee (texte de la release, lu par le tableau).
 function fwShowNotes(){
   if(!fwState||!fwState.fwLatest) return;           // pas encore verifie : rien a montrer
   fwDlgTitle.textContent=TRX.fwNotesOf[lang]+' '+fwState.fwLatest;
@@ -1011,8 +1003,6 @@ function fwInstall(){
   const t=setInterval(()=>load(),2000);       // progression ; le tableau redemarre a la fin
   setTimeout(()=>clearInterval(t),180000);
 }
-// ---- Tableau : nom sur le reseau (http://<nom>.local) et nombre de panneaux ----
-// Meme regle que le firmware (cleanName) : minuscules, chiffres, tirets ; accents retires ; 24 caracteres.
 function cleanName(v){ return v.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase()
   .replace(/[^a-z0-9-]+/g,'-').replace(/-+/g,'-').replace(/^-|-$/g,'').slice(0,24).replace(/-$/,''); }
 let nameMsg=null, nameDirty=false, identT=null;
@@ -1029,7 +1019,6 @@ function boardApply(s){
   if(s.panWant&&s.panWant!=s.panels){ panHint.textContent=TRX.panFail[lang].replace('%n',s.panWant).replace('%m',s.panels); panHint.className='hint warn'; }
   else if(!panHint.dataset.boot){ panHint.textContent=TRX.panHint[lang]; panHint.className='hint'; }
 }
-// Le bouton Sauvegarder s'active seulement quand le nom (nettoye) differe du nom actuel.
 function nameEdit(){
   const v=cleanName(bname.value);
   nameDirty=true;
@@ -1059,10 +1048,6 @@ function setPanels(n){
   panHint.dataset.boot=1; panHint.textContent=TRX.panBoot[lang]; panHint.className='hint';
   setTimeout(()=>location.reload(),12000);
 }
-// ---- Epingler un sport a des panneaux (pm0..pm7, ordre du firmware : LNH MLB NFL NBA NCAA LPHF LCF EPL) ----
-// Menu a cases : on coche un ou plusieurs panneaux (bit 0 = panneau 1). Seuls les panneaux du tableau
-// sont offerts ; celui de la meteo est grise. Un panneau deja pris par un autre sport porte son nom :
-// le cocher l'enleve a cet autre sport. Apres un clic, le choix local prime quelques secondes.
 const PIN_SP=[['LNH','NHL'],['MLB','MLB'],['NFL','NFL'],['NBA','NBA'],['NCAA','NCAA'],['LPHF','PWHL'],['LCF','CFL'],['EPL','EPL']];
 let pinOpen=-1, pinLoc=null;
 function pinMasks(s){ return pinLoc&&Date.now()<pinLoc.t ? pinLoc.v : s.pinM; }
@@ -1112,8 +1097,6 @@ document.addEventListener('click',e=>{
   if(!p) pinOpen=-1;
   pinSet(k, p ? m^(1<<(p-1)) : 0);
 });
-// ---- Tuiles de la page Sports : matchs du jour et en direct (ordre du firmware) ----
-// Reorganiser : fleches sur chaque tuile, ordre enregistre dans le tableau (tord), page seulement.
 let lgEdit=false, lgOrd=[0,1,2,3,4,5,6,7];
 function lgOpen(k){ if(!lgEdit) go(SPV[k]); }
 function lgPlace(){
@@ -1154,7 +1137,6 @@ function lgApply(s){
     L.textContent=!off&&lv?'\u25CF '+lv+' '+TRX.lgLive[lang]:'';
   }
 }
-// ---- Autres tableaux du reseau (decouverte mDNS par le tableau : /api/boards) ----
 let bdJson='';
 const BD_IC='<svg viewBox="0 0 24 24" fill="none" stroke="#d4e8ff" stroke-width="1.8"><rect x="2" y="7" width="20" height="10" rx="1.5"/><path d="M7.5 7v10M12 7v10M16.5 7v10"/></svg>';
 function bdLoad(){
@@ -1190,9 +1172,6 @@ function toggleLogs(){
   if(logsOpen){ refreshLogs(); box.scrollTop=box.scrollHeight; logsTimer=setInterval(refreshLogs,2000); }
   else if(logsTimer){ clearInterval(logsTimer); logsTimer=null; }
 }
-// ---- Tuiles de matchs (accueil) : un clic envoie le match au panneau 1 pour une etape de rotation ----
-// Nom affiche sur la tuile : la ville de l'equipe (cle = abreviation, ou id pour la MLB), l'ecole en
-// NCAA, le club en EPL. Deux equipes de la meme ville (Rangers / Islanders) : leur surnom.
 const CITY={
  0:{ANA:"Anaheim",BOS:"Boston",BUF:"Buffalo",CGY:"Calgary",CAR:"Carolina",CHI:"Chicago",COL:"Colorado",
   CBJ:"Columbus",DAL:"Dallas",DET:"Detroit",EDM:"Edmonton",FLA:"Florida",LAK:"Los Angeles",MIN:"Minnesota",
@@ -1273,7 +1252,6 @@ function gmRender(){
   gmArrows();
   upRender();
 }
-// Matchs a venir (4.2.0) : prochaine journee de chaque ligue sans match aujourd'hui. Memes tuiles, non cliquables.
 const UPJ=[['dimanche','lundi','mardi','mercredi','jeudi','vendredi','samedi'],['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']];
 const UPM=[['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'],
   ['January','February','March','April','May','June','July','August','September','October','November','December']];
@@ -1283,6 +1261,7 @@ function upDate(d,n){
   return n==1?(lang==0?'demain, ':'tomorrow, ')+s:s;
 }
 function upRender(){
+  pvChipsSet();
   const U=(gmData&&gmData.u)||[];
   const d=s=>s.charAt(0).toUpperCase()+s.slice(1);
   upBox.innerHTML=U.length?'<div class="card" style="padding:14px 12px"><div class="gmh"><div class="sec">'+
@@ -1294,9 +1273,6 @@ function upRender(){
     }).join('')).join('')+'</div>':'';
   for(const c of upBox.querySelectorAll('canvas')) gmPaint(c);
 }
-// Logos : les pixels memes du panneau (/api/logo), un telechargement a la fois, gardes en memoire.
-// Le navigateur les garde 1 h : la version du firmware dans l'adresse fait voir tout de suite
-// les logos changes par une mise a jour.
 function gmPaint(c){
   const L=gmLogo[c.dataset.l];
   if(L===undefined){ if(!gmQ.includes(c.dataset.l)) gmQ.push(c.dataset.l); gmNext(); return; }
@@ -1350,15 +1326,8 @@ function gmApplyLang(){
   if(!gmHintT) gmHint.textContent=TRX.gmTap[lang];
   gmRender();
 }
-// ---- Menus "Equipe favorite" avec logos ----
-// Chaque <select> de favori est cache et remplace par un bouton (logo + nom) qui ouvre une liste avec
-// les logos du panneau (/api/logo ; logo alternatif LNH si le toggle est actif). Le choix est ecrit dans
-// le <select> puis son onchange habituel est declenche : toute la logique existante reste la meme.
 const PK={favNhl:0,fav:1,favNfl:2,favNba:3,favNc0:4,favNc1:4,favNc2:4,favNc3:4,favNc4:4,favNc6:4,favPwhl:5,favCfl:6,favEpl:7};
 let pkCur=null;
-// Logos alternatifs choisis equipe par equipe : lastState.altNhl / altCfl = ",WSH,CAR," ; altNhlAv / altCflAv =
-// equipes qui en ont un. Apres un clic, le choix local prime quelques secondes (un /api/state deja parti
-// renverrait l'ancienne liste).
 const ALTK={0:'altNhl',6:'altCfl'};
 let altLoc={}, altSig={};
 function altList(s){
@@ -1445,15 +1414,16 @@ showView();
 pkInit();
 schBuild();load();gmLoad();bdLoad();
 function scrT(){ document.getElementById('screen').click(); }
-// Puces : ecran allume/eteint (touche = bascule), nombre de matchs du jour par ligue active.
-function pvChipsSet(s){
-  const K=[['spNhl','gamesNhl'],['spMlb','games'],['spNfl','gamesNfl'],['spNba','gamesNba'],['spNcaa','gamesNcaa'],
-           ['spPwhl','gamesPwhl'],['spCfl','gamesCfl'],['spEpl','gamesEpl']];
+function pvChipsSet(){
+  const s=lastState; if(!s) return;
+  const N={}, L=(gmData&&gmData.g)||[];
+  for(const g of L){ const k=g.st*8+g.s; N[k]=(N[k]||0)+1; }
+  let o='';
+  for(const st of [1,0,2]) for(let i=0;i<8;i++){ const n=N[st*8+i];
+    if(n) o+='<span class="s'+st+'" onclick="go(\''+SPV[i]+'\')">'+n+' '+LG[i][lang]+'</span>'; }
   pvChips.innerHTML='<span class="'+(s.screen?'on':'off')+'" onclick="scrT()">\u23FB '+
-    (s.screen?(lang==0?'Allumé':'On'):(lang==0?'Éteint':'Off'))+'</span>'+
-    K.map((k,i)=>s[k[0]]?'<span><b>'+(s[k[1]]||0)+'</b>'+LG[i][lang]+'</span>':'').join('');
+    (s.screen?(lang==0?'Allumé':'On'):(lang==0?'Éteint':'Off'))+'</span>'+o;
 }
-// Apercu : les pixels memes du tableau (RGB565, W x 32), une image par seconde quand l'accueil est visible.
 let pvBusy=false;
 function pvLoad(){
   if(pvBusy||curView()||document.hidden) return;
