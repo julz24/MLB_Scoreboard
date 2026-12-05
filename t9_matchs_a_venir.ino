@@ -1,7 +1,8 @@
 // ============================================================
 //  t9_matchs_a_venir.ino - Matchs a venir (version 4.2.0, comme le tableau Pi 1.5.2 a 1.5.5, sans diffuseur).
 //  1) Prochain match de l'equipe favorite d'une ligue quand elle ne joue pas aujourd'hui (tuile au tableau).
-//  2) Prochaine journee d'une ligue qui n'a aucun match aujourd'hui (section "Matchs a venir" de la page web).
+//  2) Prochaine journee (apres aujourd'hui) de chaque ligue allumee, meme si elle joue aujourd'hui
+//     (section "Matchs a venir" de la page web ; 6.1.0, comme le tableau Pi 1.5.9).
 //  Lectures dans netTask : une seule a la fois, au plus une toutes les 20 s, 3 h apres un succes,
 //  15 min apres un echec ; jamais avant que les matchs du jour de la ligue aient ete lus.
 // ============================================================
@@ -388,14 +389,13 @@ void upcomingStep(unsigned long now) {
   for (int i = 0; i < NSPORT; i++) {
     int k = (upRot + i) % NSPORT;
     if (!sportOn(k) || dayReadDay[k] != sday) continue;        // matchs du jour pas encore lus : on attend
-    char team[6]; bool plays, has; int cnt;
+    char team[6]; bool plays, has;
     xSemaphoreTake(dataMutex, portMAX_DELAY);
     has = upFavFor(k, team, plays);
-    cnt = upGameCount(k);
     bool favChanged = strcmp(team, nextFav[k].team) != 0;
     time_t kept = nextFav[k].start;
     if (!has || plays || favChanged) { strlcpy(nextFav[k].team, team, sizeof(nextFav[k].team)); nextFav[k].start = 0; if (kept) dirty = true; }
-    if (cnt > 0 && upDay[k].n) upDay[k].n = 0;                   // la ligue joue aujourd'hui : la page montre ses matchs
+    bool upStale = upDay[k].n && upLocalDay(upDay[k].g[0].start) <= today;   // cette journee est arrivee : chercher la suivante
     xSemaphoreGive(dataMutex);
     if (k == 6) continue;                                       // LCF : calcule par fetchGamesCFL()
     if (k == 4 && upNcaaStep(now, tnow, today)) { upRot = (k + 1) % NSPORT; upLastNet = millis(); return; }
@@ -403,7 +403,7 @@ void upcomingStep(unsigned long now) {
     bool favDue = has && !plays &&
                   (favChanged || (long)(now - upFavAt[k]) >= 0 ||
                    ((upFavDay[k] != today || (kept && kept <= tnow)) && now - upFavTry[k] >= gF));
-    bool dayDue = cnt == 0 && ((long)(now - upDayAt[k]) >= 0 || (upDayDay[k] != today && now - upDayTry[k] >= gD));
+    bool dayDue = (long)(now - upDayAt[k]) >= 0 || ((upDayDay[k] != today || upStale) && now - upDayTry[k] >= gD);
     if (!favDue && !dayDue) continue;
     upRot = (k + 1) % NSPORT;
     size_t ps0 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM), in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
@@ -416,7 +416,7 @@ void upcomingStep(unsigned long now) {
       if (ok) { upFavDay[k] = today; if (has && !plays) upStoreFav(k, team, best); }
       if (k == 5) {
         upDayTry[k] = millis(); upDayOk[k] = ok; upDayAt[k] = upFavAt[k];
-        if (ok) { upDayDay[k] = today; if (cnt == 0) upStoreDay(k, d); }
+        if (ok) { upDayDay[k] = today; upStoreDay(k, d); }
       }
       logAdd("A venir " + String(k) + " " + team + ": " + (ok ? (best ? "prochain match trouve" : "aucun prochain match") : "echec"));
     } else {

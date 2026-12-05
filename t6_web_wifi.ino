@@ -300,7 +300,7 @@ void handleGames() {
   }
   if (cfgSportCFL)  gjESPN(j, 6, gamesCFL, gameCountCFL);
   if (cfgSportEPL)  gjESPN(j, 7, gamesEPL, gameCountEPL);
-  // 4.2.0 : prochaine journee des ligues actives sans match aujourd'hui (section "Matchs a venir", non cliquable).
+  // 4.2.0 : prochaine journee des ligues actives (section "Matchs a venir", non cliquable) ; 6.1.0 : meme si elles jouent aujourd'hui.
   // d = date locale, n = jours d'ici la (1 = demain), t = heure locale ; MLB : abreviations + ids (ka / kh).
   j += "],\"u\":[";
   bool firstU = true;
@@ -309,7 +309,7 @@ void handleGames() {
   long today = nflDaysFromCivil(tn.tm_year + 1900, tn.tm_mon + 1, tn.tm_mday);
   for (int k = 0; k < NSPORT; k++) {
     const UpDay& d = upDay[k];
-    if (!sportOn(k) || d.n == 0 || upGameCount(k) > 0) continue;
+    if (!sportOn(k) || d.n == 0) continue;
     struct tm t0; localtime_r(&d.g[0].start, &t0);
     char b[96];
     snprintf(b, sizeof(b), "%s{\"s\":%d,\"n\":%ld,\"d\":\"%04d-%02d-%02d\",\"g\":[", firstU ? "" : ",", k,

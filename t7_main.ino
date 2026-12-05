@@ -57,7 +57,7 @@ void initPanel() {
 
 // ====================== ECRAN DE DEMARRAGE ======================
 // 1) Logo WiFi : BLANC tant que le tableau n'est pas connecte (les arcs
-//    s'allument un a un pendant la recherche), VERT une fois connecte.
+//    s'allument un a un pendant la recherche), BLEU (avec le logo TDS) une fois connecte.
 // 2) "Chargement" : les logos NHL / MLB / NFL defilent de droite a gauche
 //    pendant que les donnees se telechargent (tache separee, voir plus bas).
 // === BOOT_ANIM_BEGIN ===
@@ -68,8 +68,8 @@ inline void bootPx(int x, int y, uint16_t c) {
 
 // Logo WiFi (point + 3 arcs de 90 degres), centre sur les 256 px.
 // arcs = nombre d'arcs allumes (0..3) ; les autres restent gris fonce.
-void drawWifiIcon(uint16_t on, int arcs) {
-  const int cx = W / 2, by = 27;                    // centre du point
+void drawWifiIcon(uint16_t on, int arcs, int cx) {
+  const int by = 27;                    // centre du point
   const float rad[3] = {7.0f, 12.0f, 17.0f};
   const uint16_t off = C(30, 30, 30);
   for (int y = 6; y <= 29; y++) {
@@ -88,12 +88,28 @@ void drawWifiIcon(uint16_t on, int arcs) {
   }
 }
 
+// Logo TDS teinte (masque d'opacite, logos_tds_boot.h) ; les pixels vides sont effaces.
+void drawTds(const uint8_t* m, int w, int h, int x0, int y0, uint8_t r, uint8_t g, uint8_t b) {
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      uint16_t a = pgm_read_byte(&m[y * w + x]);
+      bootPx(x0 + x, y0 + y, a ? C(r * a / 255, g * a / 255, b * a / 255) : 0);
+    }
+}
+// Ecran de connexion : logo TDS + logo WiFi, centres ensemble. Blanc pendant la
+// recherche, bleu du logo (#9ecaff) une fois connecte.
+void bootWifiDraw(bool blue, int arcs) {
+  const int x0 = (W - (TDS_WIFI_W + 10 + 41)) / 2;
+  uint8_t r = blue ? 0x9e : 255, g = blue ? 0xca : 255, b = 255;
+  drawTds(TDS_WIFI, TDS_WIFI_W, TDS_WIFI_H, x0, (PANEL_RES_Y - TDS_WIFI_H) / 2 + 1, r, g, b);
+  drawWifiIcon(C(r, g, b), arcs, x0 + TDS_WIFI_W + 10 + 20);
+}
 void bootWifiAnim() {                               // appelee ~ aux 300 ms pendant la connexion
   static uint8_t tick = 0;
-  drawWifiIcon(C(255, 255, 255), tick++ % 4);       // 0..3 arcs : recherche en cours
+  bootWifiDraw(false, tick++ % 4);                  // 0..3 arcs : recherche en cours
 }
 void bootWifiScreen(bool connected) {
-  drawWifiIcon(connected ? C(0, 220, 70) : C(255, 255, 255), 3);
+  bootWifiDraw(connected, 3);
 }
 
 // Une image du defilement. off = decalage en pixels (0..319, boucle sans saut :
@@ -103,25 +119,28 @@ void bootWifiScreen(bool connected) {
 // complet -> pas de scintillement.
 #define BOOT_PITCH 64
 #define BOOT_STEP  2
-#define BOOT_LOGOS 7
+#define BOOT_LOGOS 8
 void bootAnimFrame(int off) {
   for (int i = 0; i < 14; i++) {                    // 14 cases : couvre 6 panneaux pour tout decalage 0..447
     int x0 = i * BOOT_PITCH - off;
     if (x0 + BOOT_PITCH <= 0 || x0 >= W) continue;
-    const uint16_t* lg; int w, h;
+    const uint16_t* lg = NULL; int w = TDS_BOOT_W, h = TDS_BOOT_H;   // case 0 : logo TDS bleu
     switch (i % BOOT_LOGOS) {
-      case 0:  lg = LG_BOOT_NHL;  w = LG_BOOT_NHL_W;  h = LG_BOOT_NHL_H;  break;
-      case 1:  lg = LG_BOOT_MLB;  w = LG_BOOT_MLB_W;  h = LG_BOOT_MLB_H;  break;
-      case 2:  lg = LG_BOOT_NFL;  w = LG_BOOT_NFL_W;  h = LG_BOOT_NFL_H;  break;
-      case 3:  lg = LG_BOOT_NBA;  w = LG_BOOT_NBA_W;  h = LG_BOOT_NBA_H;  break;
-      case 4:  lg = LG_BOOT_PWHL; w = LG_BOOT_PWHL_W; h = LG_BOOT_PWHL_H; break;
-      case 5:  lg = LOGO_CFL_LEAGUE; w = CFL_LEAGUE_W; h = CFL_LEAGUE_H; break;
+      case 0:  break;
+      case 1:  lg = LG_BOOT_NHL;  w = LG_BOOT_NHL_W;  h = LG_BOOT_NHL_H;  break;
+      case 2:  lg = LG_BOOT_MLB;  w = LG_BOOT_MLB_W;  h = LG_BOOT_MLB_H;  break;
+      case 3:  lg = LG_BOOT_NFL;  w = LG_BOOT_NFL_W;  h = LG_BOOT_NFL_H;  break;
+      case 4:  lg = LG_BOOT_NBA;  w = LG_BOOT_NBA_W;  h = LG_BOOT_NBA_H;  break;
+      case 5:  lg = LG_BOOT_PWHL; w = LG_BOOT_PWHL_W; h = LG_BOOT_PWHL_H; break;
+      case 6:  lg = LOGO_CFL_LEAGUE; w = CFL_LEAGUE_W; h = CFL_LEAGUE_H; break;
       default: lg = LOGO_EPL_LEAGUE; w = EPL_LEAGUE_W; h = EPL_LEAGUE_H; break;
     }
     int xo = x0 + (BOOT_PITCH - w) / 2, yo = (PANEL_RES_Y - h) / 2;
-    for (int y = 0; y < h; y++)
-      for (int x = 0; x < w; x++)
-        bootPx(xo + x, yo + y, lg[y * w + x]);
+    if (!lg) drawTds(TDS_BOOT, w, h, xo, yo, 0x9e, 0xca, 0xff);
+    else
+      for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+          bootPx(xo + x, yo + y, lg[y * w + x]);
     for (int y = 0; y < h; y++)                     // efface la trainee
       for (int x = 0; x < BOOT_STEP; x++)
         bootPx(xo + w + x, yo + y, 0);
@@ -169,7 +188,7 @@ void setup() {
   initPanel();
   dma->fillScreen(0);
   dma->show(true);
-  drawWifiIcon(C(255, 255, 255), 0);   // logo WiFi blanc : pas encore connecte
+  bootWifiDraw(false, 0);   // TDS + WiFi blancs : pas encore connecte
   unsigned long tBoot = millis();
 
   // Tente la connexion au reseau enregistre. Si echec -> portail de config.
@@ -180,7 +199,7 @@ void setup() {
     startConfigPortal();
     return;   // on reste en mode AP ; loop() gere DNS + serveur
   }
-  bootWifiScreen(true);    // logo WiFi vert : connecte
+  bootWifiScreen(true);    // TDS + WiFi bleus : connecte
   delay(700);
   logAdd("[t+" + String(millis() - tBoot) + "ms] WiFi connecte, IP " + WiFi.localIP().toString());
 

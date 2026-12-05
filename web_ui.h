@@ -50,6 +50,7 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
 .p-ton{background:var(--tonal);color:var(--txt)}
 .p-out{background:transparent;border:1px solid #8a9199;color:var(--pri)}
 .p-err{background:var(--err);color:var(--onErr)}
+#t_reboot{background:#af1e2d!important;color:#fff!important}
 .seg{display:flex;border:1px solid #8a9199;border-radius:999px;overflow:hidden}
 .seg button{border:none;background:transparent;color:var(--txt);font-size:14px;font-weight:500;padding:8px 18px;cursor:pointer}
 .seg button+button{border-left:1px solid #8a9199}
@@ -194,14 +195,65 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 .pko:active{background:var(--act)}
 .pko.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .pko canvas{width:34px;height:34px;border-radius:8px}
+#nav,#navB,#navS{display:none}
+.thR{flex-direction:column;align-items:flex-start;gap:8px}.thR .altB{flex-wrap:wrap}
+.swa{display:flex;flex-wrap:wrap;gap:4px}.swa button,.swa label{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:2px solid transparent;position:relative}
+.swa .on{border-color:var(--txt)}.swa i{width:32px;height:32px;border-radius:50%;display:block}.swa input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.nI{display:flex;align-items:center;gap:12px;width:100%;border:none;background:transparent;color:var(--txt);font:inherit;font-size:15px;
+  padding:9px 12px;border-radius:999px;cursor:pointer;text-align:left;white-space:nowrap}
+.nI:active{background:var(--act)}
+.nI.on{background:var(--tonal);color:var(--pri);font-weight:500}
+.nI i{width:26px;text-align:center;font-style:normal;font-size:18px;flex:none}
+.nI .lt{width:26px;height:26px;border-radius:7px;padding:2px}
+.nG{font-size:12px;font-weight:500;color:var(--mut);letter-spacing:.08em;margin:16px 12px 4px}
+body.ly1 .back,body.ly2 .back,body.ly1 .qk,body.ly2 .qk,body.ly1 #hdLg{display:none!important}
+body.ly1 #navB{display:flex;width:44px;height:44px;border:none;border-radius:22px;background:transparent;color:var(--txt);
+  font-size:24px;align-items:center;justify-content:center;flex:none;margin-left:-8px;cursor:pointer}
+body.ly1 #nav{display:block;position:fixed;top:0;left:0;bottom:0;width:264px;z-index:40;overflow-y:auto;padding:14px 10px;
+  background:var(--card);border-right:1px solid var(--line);transform:translateX(-102%);transition:transform .25s}
+body.ly1.navO #nav{transform:none}
+body.ly1.navO #navS{display:block;position:fixed;inset:0;z-index:39;background:#0009}
+.nT{display:flex;align-items:center;gap:10px;padding:4px 8px 6px;font-size:16px}
+.nT img{width:34px;height:34px;border-radius:9px}.nT b{color:var(--pri)}.nT i{font-style:normal;font-weight:300}
+@media(min-width:900px){body.ly1{margin:0;max-width:none;padding-left:300px}body.ly1>*{max-width:600px;margin-left:auto!important;margin-right:auto!important}
+  body.ly1 #nav{transform:none}body.ly1 #navB{display:none}}
+body.ly2 #nav{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;position:sticky;top:0;z-index:30;
+  margin:-8px 0 14px;padding:6px;border-radius:999px;border:1px solid var(--line);
+  background:color-mix(in srgb,var(--card) 55%,transparent);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.ly2 #nav::-webkit-scrollbar{display:none}
+body.ly2 .nG,body.ly2 .nT{display:none}
+body.ly2 .nI{width:auto;flex:none;padding:7px 14px;font-size:14px}
+body.ly2 .nI i{display:none}body.ly2 .nI .lt{width:22px;height:22px}
+body.t1{--bg:#0d1226;--card:#ffffff14;--line:#ffffff26;--field:#ffffff12;--tonal:#ffffff26;--act:#ffffff1c}
+body.t1:before,body.t1.lite:before{content:"";position:fixed;inset:0;z-index:-1;
+  background:radial-gradient(circle at 12% 8%,var(--g1,#4357d6) 0,transparent 42%),radial-gradient(circle at 92% 38%,var(--g2,#a23cc0) 0,transparent 40%),
+  radial-gradient(circle at 25% 92%,var(--g3,#0b9fb0) 0,transparent 45%),radial-gradient(circle at 90% 94%,var(--g4,transparent) 0,transparent 42%),#0d1226}
+body.t1.lite{--bg:#e8ecfa;--card:#ffffff8c;--line:#ffffffd9;--field:#ffffff80;--tonal:#ffffffcc;--act:#0000000d}
+body.t1.lite:before{background:radial-gradient(circle at 12% 8%,var(--g1,#a9b8ff) 0,transparent 45%),radial-gradient(circle at 92% 38%,var(--g2,#f0b8ff) 0,transparent 42%),
+  radial-gradient(circle at 25% 92%,var(--g3,#9fe9ef) 0,transparent 48%),radial-gradient(circle at 90% 94%,var(--g4,transparent) 0,transparent 44%),#e8ecfa}
+body.t1 .card,body.t1 .qb,body.t1 .lgT,body.t1 #nav,body.t1 dialog,body.t1 .gt{backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px)}
+body.t1 .card,body.t1 .qb,body.t1 .lgT{box-shadow:0 8px 32px #0003}
+body.t2{--bg:#111318;--card:#1d2024;--field:#272a2f;--tonal:#004a77;--line:#33363b;--act:#ffffff1f}
+body.t2.lite{--bg:#f8f9ff;--card:#eceef4;--field:#e1e2e8;--tonal:#d1e4ff;--line:#d5d8de;--act:#0000001a}
+body.t2 .card,body.t2 .qb,body.t2 .lgT{border-color:transparent;border-radius:28px}
+body.t2 .qb .ic,body.t2 .ic{border-radius:50%}
+body.t2 .pill,body.t2 .seg button.on,body.t2 .chip.on{font-weight:500}
+body.t2 .chip.on,body.t2 .seg button.on{background:var(--tonal);color:var(--txt)}
+body.t2 .qb{background:var(--tonal)}body.t2.ly2 #nav{border-color:transparent}
+body.t3,body.t3.lite{--bg:#000;--card:#000;--line:#1f1f1f;--txt:#e6e6e6;--mut:#8c8c8c;--pri:#9ecaff;--tonal:#16212c;
+  --err:#ff8a80;--onErr:#3a0000;--field:#0b0b0b;--onPri:#000;--lv:#7fb8ff;--fin:#ff8a80;--act:#ffffff12}
+body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;pointer-events:none}
 </style></head><body>
 
 <header>
+  <button id="navB" onclick="navT(1)" aria-label="Menu">&#9776;</button>
   <button class="back" id="backBtn" onclick="goBack()" aria-label="Retour">&#8249;</button>
   <img id="hdLg" src="/icon.svg" alt="">
   <div class="hdT"><h1 id="hdr"></h1><div class="hn" id="hdrName"></div></div>
   <button id="homeFw" onclick="goFw()"></button>
 </header>
+<div id="navS" onclick="navT(0)"></div>
+<nav id="nav"></nav>
 
 <div class="view" id="v_home">
   <div class="card" id="pvCard" style="padding:12px">
@@ -507,8 +559,22 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
   <div class="row"><label id="t_lang">Langue</label>
     <div class="seg"><button id="langFR" onclick="setLang(0)">FR</button><button id="langEN" onclick="setLang(1)">EN</button></div>
   </div>
-  <div class="row"><label id="t_theme">Thème</label>
+  <div class="row thR"><label id="t_theme">Thème</label>
+    <div class="altB"><button class="chip" id="skA" onclick="setSk(0)">Défaut</button><button class="chip" id="skG" onclick="setSk(1)">Verre</button><button class="chip" id="skM" onclick="setSk(2)">Material You</button><button class="chip" id="skP" onclick="setSk(3)">OLED</button></div>
+  </div>
+  <div class="row thR" id="colBox"><label id="t_col">Couleur de l'interface</label><div class="swa" id="swC"></div></div>
+  <div id="bgBox">
+    <div class="row"><div><label id="t_bgM">Fond multicolore</label><div class="hint" id="t_bgMd"></div></div>
+      <label class="sw"><input type="checkbox" id="bgM" onchange="localStorage.bgM=this.checked?1:0;applyCol()"><span class="sl"></span></label></div>
+    <div id="bgMore"><div class="row"><label id="t_bgN">Nombre de couleurs</label>
+      <div class="seg"><button id="bgN3" onclick="localStorage.bgN=3;applyCol()">3</button><button id="bgN4" onclick="localStorage.bgN=4;applyCol()">4</button></div></div>
+      <div class="swa" id="swB"></div></div>
+  </div>
+  <div class="row"><label id="t_look">Apparence</label>
     <div class="seg"><button id="thD" onclick="setTh(0)">Sombre</button><button id="thL" onclick="setTh(1)">Clair</button></div>
+  </div>
+  <div class="row thR"><label id="t_lay">Navigation</label>
+    <div class="altB"><button class="chip" id="lyA" onclick="setLy(0)">Défaut</button><button class="chip" id="lyS" onclick="setLy(1)">Latérale</button><button class="chip" id="lyT" onclick="setLy(2)">Onglets</button></div>
   </div>
 </div>
 
@@ -617,6 +683,11 @@ NFO:"Nottingham Forest",SUN:"Sunderland",TOT:"Tottenham Hotspur"};
 const TR={
   t_lang:["Langue","Language"],
   t_theme:["Thème","Theme"], thD:["Sombre","Dark"], thL:["Clair","Light"],
+  t_look:["Apparence","Appearance"], t_lay:["Navigation","Navigation"], skA:["Défaut","Default"], skG:["Verre","Glass"],
+  t_col:["Couleur de l'interface","Interface color"], t_bgM:["Fond multicolore","Multicolor background"],
+  t_bgMd:["Choisis 3 ou 4 couleurs pour le fond. Éteint : le fond suit la couleur de l'interface.","Pick 3 or 4 background colors. Off: the background follows the interface color."],
+  t_bgN:["Nombre de couleurs","Number of colors"],
+  lyA:["Défaut","Default"], lyS:["Latérale","Sidebar"], lyT:["Onglets","Tabs"],
   t_bright:["Luminosité","Brightness"],
   t_screen:["Écran allumé","Screen on"],
   t_sched:["Cédule","Schedule"],
@@ -733,6 +804,7 @@ const TRX={
   nameSaved:["Nom enregistré : le tableau affiche sa nouvelle adresse.","Name saved: the board shows its new address."],
   wifiQ:["Effacer le WiFi enregistré ? L'appareil redémarrera en mode point d'accès.","Erase saved WiFi ? The device will restart in access-point mode."],
   home:["<b>Tableau</b><i> des sports</i>","<b>Sports</b><i> scoreboard</i>"],
+  nHome:["Accueil","Home"], nGen:["GÉNÉRAL","GENERAL"], nLg:["LIGUES","LEAGUES"], nAll:["Toutes les ligues","All leagues"],
   sports:["Sports","Sports"],
   meteo:["Météo","Weather"],
   param:["Paramètres","Settings"],
@@ -788,7 +860,7 @@ function showView(){
   hdLg.style.display = v ? 'none' : 'block';
   window.scrollTo(0,0);
   if(fwJump&&v==='param'){ fwJump=false; t_sys.scrollIntoView({behavior:'smooth',block:'start'}); }
-  altRender();
+  altRender(); navRender();
 }
 window.addEventListener('hashchange',showView);
 
@@ -802,10 +874,55 @@ function applyLang(){
   if(lastState) applyDynamic(lastState);   // re-traduit les parties dynamiques
   schShow();
   if(bdJson) bdRender();
+  navRender();
 }
 function setLang(l){ lang=l; applyLang(); set('lang',l); }
-function setTh(t){ localStorage.th=t; document.body.classList.toggle('lite',t==1); thD.classList.toggle('on',t!=1); thL.classList.toggle('on',t==1); }
-setTh(+localStorage.th||0);
+function setTh(t){ localStorage.th=t; document.body.classList.toggle('lite',t==1); thD.classList.toggle('on',t!=1); thL.classList.toggle('on',t==1); applyCol(); }
+function setSk(k){ localStorage.sk=k; ['skA','skG','skM','skP'].forEach((id,i)=>{ document.body.classList.toggle('t'+i,i&&k==i); window[id].classList.toggle('on',k==i); }); applyCol(); }
+function setLy(k){ localStorage.ly=k; ['lyA','lyS','lyT'].forEach((id,i)=>{ document.body.classList.toggle('ly'+i,i&&k==i); window[id].classList.toggle('on',k==i); }); navT(0); if(window.navOk) navRender(); }
+function thMeta(){ document.querySelector('meta[name=theme-color]').content=getComputedStyle(document.body).getPropertyValue('--bg').trim(); }
+function navT(o){ document.body.classList.toggle('navO',!!o); }
+function navRender(){
+  window.navOk=1; const v=curView();
+  const it=(k,ic,l)=>'<button class="nI'+(v==k?' on':'')+'" onclick="go(\''+k+'\');navT(0)">'+ic+'<span>'+l+'</span></button>';
+  let o='<div class="nT"><img src="/icon.svg" alt="">'+TRX.home[lang]+'</div><div class="nG">'+TRX.nGen[lang]+'</div>'+it('','<i>&#8962;</i>',TRX.nHome[lang]);
+  o+=it('meteo','<i>&#9728;</i>',TRX.meteo[lang])+it('param','<i>&#9881;</i>',TRX.param[lang]);
+  o+='<div class="nG">'+TRX.nLg[lang]+'</div>'+it('sports','<i>&#9638;</i>',TRX.nAll[lang]);
+  for(const k of lgOrd) o+=it(SPV[k],'<span class="lt lg-'+LGC[k]+'"></span>',LG[k][lang]);
+  nav.innerHTML=o;
+  const a=nav.querySelector('.on'); if(a&&nav.scrollWidth>nav.clientWidth) nav.scrollLeft=a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2;
+}
+const SEEDS=['#2e7d32','#1d6fbc','#af1e2d','#6a4fb3','#e07a10','#00838f','#7c5d3a'];
+function okl(x){ const [r,g,b]=[1,3,5].map(i=>{ const v=parseInt(x.substr(i,2),16)/255; return v<=.04045?v/12.92:Math.pow((v+.055)/1.055,2.4); });
+  const l=Math.cbrt(.4122214708*r+.5363325363*g+.0514459929*b), m=Math.cbrt(.2119034982*r+.6806995451*g+.1073969566*b), s=Math.cbrt(.0883024619*r+.2817188376*g+.6299787005*b);
+  const A=1.9779984951*l-2.428592205*m+.4505937099*s, B=.0259040371*l+.7827717662*m-.808675766*s;
+  return {L:.2104542553*l+.793617785*m-.0040720468*s, C:Math.hypot(A,B), h:(Math.atan2(B,A)*180/Math.PI+360)%360}; }
+const okc=(L,C,h)=>'oklch('+L.toFixed(3)+' '+C.toFixed(3)+' '+h.toFixed(1)+')';
+function bgCols(){ try{ const a=JSON.parse(localStorage.bgC); if(a.length==4) return a; }catch(e){} return ['#1d6fbc','#6a4fb3','#00838f','#e07a10']; }
+function setCol(v,keep){ localStorage.col=v=='#1d6fbc'?'':v; applyCol(keep); }
+function setBg(i,v){ const a=bgCols(); a[i]=v; localStorage.bgC=JSON.stringify(a); applyCol(1); }
+function applyCol(keep){
+  const B=document.body.style, k=+localStorage.sk||0, d=k==3||!document.body.classList.contains('lite'), sd=localStorage.col||'', n=localStorage.bgN==3?3:4, mul=k==1&&localStorage.bgM==1;
+  for(const p of ['bg','card','field','line','txt','mut','pri','onPri','tonal','tile','tileIc','lv','g1','g2','g3','g4']) B.removeProperty('--'+p);
+  if(sd){ const o=okl(sd), h=o.h, c=Math.max(.06,Math.min(o.C,.16));
+    const v=d?{pri:okc(.82,c*.75,h),onPri:okc(.28,c*.6,h),tonal:okc(.36,.035,h),tile:okc(.38,c*.7,h),tileIc:okc(.92,c*.45,h)}
+             :{pri:okc(.48,c,h),onPri:'#fff',tonal:okc(.9,.035,h),tile:okc(.38,c*.7,h),tileIc:okc(.92,c*.45,h)};
+    v.lv=v.pri;
+    if(k==0) Object.assign(v,d?{bg:okc(.17,.008,h),card:okc(.225,.011,h),field:okc(.26,.012,h),line:okc(.38,.016,h),txt:okc(.92,.008,h),mut:okc(.8,.02,h)}
+                             :{bg:okc(.95,.009,h),card:okc(.985,.006,h),field:okc(.935,.01,h),line:okc(.82,.014,h),txt:okc(.22,.01,h),mut:okc(.42,.018,h)});
+    if(k==1&&!mul) (d?[okc(.5,.2,h),okc(.36,.13,(h+348)%360),okc(.6,.14,(h+12)%360)]:[okc(.76,.15,h),okc(.68,.13,(h+348)%360),okc(.84,.1,(h+12)%360)]).forEach((x,i)=>v['g'+(i+1)]=x);
+    for(const p in v) B.setProperty('--'+p,v[p]); }
+  if(mul) bgCols().slice(0,n).forEach((x,i)=>{ const o=okl(x), h=o.h||0;
+    B.setProperty('--g'+(i+1), o.C<.03?okc(d?Math.min(.7,Math.max(.3,o.L)):Math.min(.9,Math.max(.6,o.L)),o.C,h):okc(d?.5:.76,Math.min(d?.2:.15,Math.max(.08,o.C)),h)); });
+  bgBox.style.display=k==1?'':'none'; bgMore.style.display=localStorage.bgM==1?'':'none';
+  bgM.checked=localStorage.bgM==1; bgN3.classList.toggle('on',n==3); bgN4.classList.toggle('on',n==4);
+  if(!keep){ const cur=sd||'#1d6fbc';
+    swC.innerHTML=SEEDS.map(s=>'<button class="'+(s==cur?'on':'')+'" onclick="setCol(\''+s+'\')"><i style="background:'+s+'"></i></button>').join('')+
+      '<label class="'+(SEEDS.includes(cur)?'':'on')+'"><i style="background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)"></i><input type="color" value="'+cur+'" oninput="setCol(this.value,1)"></label>';
+    swB.innerHTML=bgCols().slice(0,n).map((c,i)=>'<label><i style="background:'+c+'"></i><input type="color" value="'+c+'" oninput="this.previousSibling.style.background=this.value;setBg('+i+',this.value)"></label>').join(''); }
+  thMeta();
+}
+setSk(+localStorage.sk||0); setLy(+localStorage.ly||0); setTh(+localStorage.th||0);
 
 function set(k,v){fetch('/api/set?'+k+'='+encodeURIComponent(v)+'&_='+Date.now(),{cache:'no-store'})}   // encode : TA&M arrivait coupe en "TA"
 
@@ -1111,7 +1228,7 @@ function lgMove(e,k,d){
   const i=lgOrd.indexOf(k), j=i+d; if(j<0||j>=lgOrd.length) return;
   [lgOrd[i],lgOrd[j]]=[lgOrd[j],lgOrd[i]];
   lgPlace();
-  set('tord',lgOrd.join(''));
+  set('tord',lgOrd.join('')); navRender();
   if(lastState) lastState.tord=lgOrd.slice();
 }
 function lgEditToggle(){
@@ -1125,7 +1242,7 @@ function lgEdTxt(){
   lgHint.textContent=lgEdit?TRX.lgHint[lang]:'';
 }
 function lgApply(s){
-  if(!lgEdit&&Array.isArray(s.tord)&&s.tord.length==SPV.length&&s.tord.join()!==lgOrd.join()){ lgOrd=s.tord.slice(); lgPlace(); }
+  if(!lgEdit&&Array.isArray(s.tord)&&s.tord.length==SPV.length&&s.tord.join()!==lgOrd.join()){ lgOrd=s.tord.slice(); lgPlace(); navRender(); }
   lgEdTxt();
   const on=[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl];
   const n=[s.gamesNhl,s.games,s.gamesNfl,s.gamesNba,s.gamesNcaa,s.gamesPwhl,s.gamesCfl,s.gamesEpl];
@@ -1262,7 +1379,7 @@ function upDate(d,n){
 }
 function upRender(){
   pvChipsSet();
-  const U=(gmData&&gmData.u)||[];
+  const U=((gmData&&gmData.u)||[]).slice().sort((a,b)=>lgOrd.indexOf(a.s)-lgOrd.indexOf(b.s));
   const d=s=>s.charAt(0).toUpperCase()+s.slice(1);
   upBox.innerHTML=U.length?'<div class="card" style="padding:14px 12px"><div class="gmh"><div class="sec">'+
     (lang==0?'Matchs à venir':'Upcoming games')+'</div></div>'+U.map(u=>'<div class="upH"><span class="lt lg-'+LGC[u.s]+'"></span><b>'+

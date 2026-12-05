@@ -66,6 +66,7 @@
 #include "anim_polices.h"      // police Roboto Condensed Bold + couleurs d'equipes des animations de but/touche
 #include "logos_cfl.h"         // logos CFL 20x20 + alternatifs (cle = code du flux cfl.ca)
 #include "logos_epl.h"         // logos Premier League 20x20 + lion de la ligue (cle = abreviation ESPN)
+#include "logos_tds_boot.h"    // logo TDS - ecrans de connexion et de chargement
 #include "logos_leagues_boot.h" // logos des ligues 28 px de haut - ecran de chargement
 #include "sport_util.h"        // templates communs aux sports (anyLive, buildRotAbbr)
 
