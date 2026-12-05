@@ -6,6 +6,7 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Tableau d'affichage Sports</title>
+<link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f1114">
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0f1114;--card:#1a1d21;--line:#30343a;--txt:#e3e5e8;--mut:#a7adb5;--pri:#9ecaff;
@@ -673,7 +674,6 @@ const TR={
   t_liveEpl:["Matchs en direct seulement","Live games only"],
   t_showStEpl:["Afficher classement","Show standings"],
   t_games:["Matchs du jour","Games of the day"],
-  t_navSub:["LNH · MLB · NFL · NBA · NCAA · LPHF · LCF · EPL","NHL · MLB · NFL · NBA · NCAA · PWHL · CFL · EPL"],
   t_secNba:["NBA","NBA"],
   t_spNba:["NBA","NBA"],
   t_favNba:["Équipe favorite","Favorite team"],
@@ -693,9 +693,7 @@ const TR={
   t_wifi:["Reconfigurer le WiFi","Reconfigure WiFi"],
   t_navSports:["Sports","Sports"],
   t_navWx:["Météo","Weather"],
-  t_navWxSub:["Horloge, emplacement","Clock, location"],
   t_navParam:["Paramètres","Settings"],
-  t_navParamSub:["Affichage, langue, système","Display, language, system"],
   t_sys:["Système","System"],
   t_board:["Tableau","Board"],
   t_app:["Espace programme","Program space"],
@@ -963,7 +961,7 @@ function applyDynamic(s){
   if(typeof s.fw!=='undefined') showFw(s);
 }
 function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
-  lastState=s;
+  lastState=s; gmNext();
   if(typeof s.lang!=='undefined'){ lang=s.lang; }
   if(document.activeElement!==bright){ bright.value=Math.round(s.bright/255*100);bv.textContent=bright.value+'%'; }
   if(document.activeElement!==speed){ speed.value=s.speed;sv.textContent=s.speed+' s'; }
@@ -1316,7 +1314,7 @@ function gmPaint(c){
   if(L){ c.width=L.width; c.height=L.height; c.getContext('2d').putImageData(L,0,0); }
 }
 function gmNext(){
-  if(gmBusy||!gmQ.length) return;
+  if(gmBusy||!gmQ.length||!lastState) return;     // attend la version : sinon l'adresse sans version ressert un vieux logo
   gmBusy=true;
   const k=gmQ.shift(), p=k.split('|');
   fetch('/api/logo?s='+p[0]+'&a='+encodeURIComponent(p[1])+(p[2]?'&alt='+p[2]:'')+'&v='+((lastState&&lastState.fw)||''))
@@ -1547,3 +1545,7 @@ function save(){
 scan();
 </script></body></html>
 )HTML";
+
+// Icone TDS (onglet et raccourci installe depuis Chrome) et manifeste de l'application web (5.1.1).
+const char ICON_SVG[] PROGMEM = R"SVG(<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 192 192"><rect width="192" height="192" rx="42" fill="#10233d"/><path fill="#9ecaff" transform="translate(16 76.65) scale(.83)" d="M65.8,0 5.6,0 0,11.7 60.2,11.7ZM38.2,17.5 24.2,46.6 7.7,46.6 21.7,17.5ZM112.6 46.6L118.2 34.7L160.6 34.7L164.1 27.9C164.1 27.9 141.4 27.9 138.6 27.9C135.1 27.9 127.4 28.2 125.5 24.3C124.2 21.8 126.7 17.5 126.7 17.5L174.1 17.5C177.1 17.5 179.6 18.2 181 19.9C182.4 21.6 182.3 24.1 180.3 27.9C179.1 30.1 176.1 37 175.4 38.4C174.6 39.8 173.2 42.3 169.4 44.1C165.6 45.9 162.5 46.6 157.5 46.6ZM129.4 11.7C129.4 11.7 131.7 5.4 137.1 2.6C142.2 -0.1 152.5 0 153.5 0L192.8 0L187.2 11.7ZM73.5 0L67.9 11.9L121.6 11.9C121.6 11.9 123.8 7.4 123.2 4.6C122.5 1.5 120.2 0.7 118.3 0.3C116.4 -0.1 111.1 0 111.1 0ZM102.9 17.5L119 17.5L110.9 34.6C110.9 34.6 108.9 38.7 107.4 40.5C105.9 42.2 104.6 43.9 101.3 45.2C96.9 47 89.8 46.6 89 46.6C88.1 46.6 51.4 46.6 51.4 46.6L65.2 17.5L81.6 17.5L73.6 34.7L94.7 34.7Z"/></svg>)SVG";
+const char MANIFEST_JSON[] PROGMEM = R"J({"name":"Tableau des sports","short_name":"TDS","start_url":"/","display":"standalone","background_color":"#0f1114","theme_color":"#0f1114","icons":[{"src":"/icon.svg","sizes":"any","type":"image/svg+xml"}]})J";

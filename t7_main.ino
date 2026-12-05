@@ -187,6 +187,8 @@ void setup() {
   configTzTime("EST5EDT,M3.2.0,M11.1.0", "pool.ntp.org", "time.nist.gov");
 
   server.on("/", []() { server.send_P(200, "text/html", PAGE_HTML); });
+  server.on("/icon.svg", []() { server.sendHeader("Cache-Control", "max-age=86400"); server.send_P(200, "image/svg+xml", ICON_SVG); });
+  server.on("/manifest.json", []() { server.send_P(200, "application/manifest+json", MANIFEST_JSON); });
   server.on("/api/state", handleState);
   server.on("/api/fw", handleFw);          // mise a jour depuis GitHub (t8_mise_a_jour.ino)
   server.on("/api/set", handleSet);
