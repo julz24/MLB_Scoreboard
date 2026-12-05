@@ -10,7 +10,7 @@ const char PAGE_HTML[] PROGMEM = R"HTML(
 <link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0f1114;--card:#1a1d21;--line:#30343a;--txt:#e3e5e8;--mut:#a7adb5;--pri:#9ecaff;
---tile:#0f4a80;--tileIc:#d4e8ff;--tonal:#2c3a4b;--err:#ffb4ab;--onErr:#690005;--field:#23272c;--onPri:var(--onPri);
+--tile:#0f4a80;--tileIc:#d4e8ff;--tonal:#2c3a4b;--err:#ffb4ab;--onErr:#690005;--field:#23272c;--onPri:#000;
 --lv:#7fb8ff;--fin:#ff8a80;--act:#ffffff14}
 body.lite{--bg:#f3f5f8;--card:#fff;--line:#d9dee4;--txt:#16181b;--mut:#5b626b;--pri:#0b5cad;--tonal:#dce8f5;--err:#b3261e;
 --onErr:#fff;--field:#eef1f5;--onPri:#fff;--lv:#0b5cad;--fin:#c62828;--act:#0000000f}
