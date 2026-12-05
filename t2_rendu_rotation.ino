@@ -308,13 +308,34 @@ static bool favToday(int k) {
 }
 // ScrollItem : voir a_venir.h (l'IDE Arduino genere les prototypes avant les structures du .ino)
 #define SCROLL_MAX 160
+// 7.5.1 : logo de la ligue (28 px de haut, comme au demarrage), centre sur une case : annonce ses matchs.
+static void drawLeagueTile(int k, int px) {
+  const uint16_t* lg; int w, h;
+  switch (k) {
+    case 0:  lg = LG_BOOT_NHL;  w = LG_BOOT_NHL_W;  h = LG_BOOT_NHL_H;  break;
+    case 1:  lg = LG_BOOT_MLB;  w = LG_BOOT_MLB_W;  h = LG_BOOT_MLB_H;  break;
+    case 2:  lg = LG_BOOT_NFL;  w = LG_BOOT_NFL_W;  h = LG_BOOT_NFL_H;  break;
+    case 3:  lg = LG_BOOT_NBA;  w = LG_BOOT_NBA_W;  h = LG_BOOT_NBA_H;  break;
+    case 4:  lg = LG_BOOT_NCAA; w = LG_BOOT_NCAA_W; h = LG_BOOT_NCAA_H; break;
+    case 5:  lg = LG_BOOT_PWHL; w = LG_BOOT_PWHL_W; h = LG_BOOT_PWHL_H; break;
+    case 6:  lg = LOGO_CFL_LEAGUE; w = CFL_LEAGUE_W; h = CFL_LEAGUE_H; break;
+    default: lg = LOGO_EPL_LEAGUE; w = EPL_LEAGUE_W; h = EPL_LEAGUE_H; break;
+  }
+  int xo = px + (PANEL_RES_X - w) / 2, yo = (PANEL_RES_Y - h) / 2;
+  for (int y = 0; y < h; y++)
+    for (int x = 0; x < w; x++) {
+      uint16_t c = pgm_read_word(&lg[y * w + x]);
+      if (c) dma->drawPixel(xo + x, yo + y, c);
+    }
+}
 static void scrollDraw(const ScrollItem& it, int px) {
   if (it.kind == 0) {
     if (it.k == 0)      drawPanelNHLCompact(px, gamesNHL[it.idx]);
     else if (it.k == 1) drawPanel(px, games[it.idx]);
     else if (it.k == 2) drawPanelNFL(px, gamesNFL[it.idx]);
     else                drawNewGame(it.k, px, it.idx);
-  } else if (it.kind == 1) drawFavLater(it.k, px);
+  } else if (it.kind == 4) drawLeagueTile(it.k, px);
+  else if (it.kind == 1) drawFavLater(it.k, px);
   else if (it.kind == 2)   drawStandSlot(px, it.idx);
   else                     drawWeatherClock(px);
 }
@@ -333,6 +354,8 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
   auto add = [&](uint8_t kind, int k, int idx) { if (n < SCROLL_MAX) { it[n].kind = kind; it[n].k = k; it[n].idx = idx; n++; } };
   for (int k = 0; k < NSPORT; k++) {
     if (!sportOn(k) || pinAt[k] >= 0) continue;
+    int n0 = n;
+    add(4, k, 0);                                             // logo de la ligue en tete de ses matchs
     if (k == 0) { if (favIdxNHL >= 0 && !fixed[0]) add(0, 0, favIdxNHL); for (int i = 0; i < rotCountNHL; i++) add(0, 0, rotListNHL[i]); }
     else if (k == 1) { if (favIdx >= 0 && !fixed[1]) add(0, 1, favIdx); for (int i = 0; i < rotCount; i++) add(0, 1, rotList[i]); }
     else if (k == 2) { if (favIdxNFL >= 0 && !fixed[2]) add(0, 2, favIdxNFL); for (int i = 0; i < rotCountNFL; i++) add(0, 2, rotListNFL[i]); }
@@ -341,6 +364,7 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
       for (int i = fixed[k] ? p : 0; i < m; i++) add(0, k, L[i]);
     }
     if (!favToday(k) && favLaterOn(k)) add(1, k, 0);
+    if (n == n0 + 1) n = n0;                                  // rien a annoncer : pas de logo seul
   }
   int st = standTotal();
   for (int i = 0; i < st; i++) add(2, -1, i);
