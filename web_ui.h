@@ -5,9 +5,9 @@
 const char PAGE_HTML[] PROGMEM = R"HTML(
 <!DOCTYPE html><html lang="fr"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Tableau d'affichage Sports</title>
+<title>Tableau des sports</title>
 <link rel="icon" href="/icon.svg"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#0f1114">
-<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Roboto:wght@300;400;500;700&display=swap" rel="stylesheet">
 <style>
 :root{--bg:#0f1114;--card:#1a1d21;--line:#30343a;--txt:#e3e5e8;--mut:#a7adb5;--pri:#9ecaff;
 --tile:#0f4a80;--tileIc:#d4e8ff;--tonal:#2c3a4b;--err:#ffb4ab;--onErr:#690005;--field:#23272c}
@@ -21,11 +21,8 @@ h2{font-size:20px;font-weight:500;margin:0 0 14px}
 .back:active{background:#ffffff14}
 .view{display:none}.view.on{display:block}
 .card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:18px 20px;margin-bottom:14px}
-.nav{display:flex;align-items:center;gap:18px;cursor:pointer;padding:18px}
-.nav:active{background:#22262b}
 .ic{width:56px;height:56px;border-radius:16px;background:var(--tile);display:flex;align-items:center;justify-content:center;flex:none}
 .ic svg{width:30px;height:30px}
-.nt{font-size:19px;font-weight:500}
 .ns{font-size:14px;color:var(--mut);margin-top:3px}
 .chev{margin-left:auto;color:var(--mut);font-size:22px;padding-left:8px}
 .sec{font-size:13px;font-weight:500;color:var(--pri);letter-spacing:.08em;margin-bottom:4px}
@@ -89,7 +86,6 @@ select,input[type=text]{width:58%;font-size:15px;border-radius:12px;border:1px s
 .bd .ic svg{width:26px;height:26px}
 .bdn{font-size:17px;font-weight:500}
 select.tm{width:auto;padding:8px 10px}
-/* Page Sports : une tuile par ligue (logo cadre, matchs du jour, en direct) -> sous-page du sport */
 .lgG{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .lgT{display:flex;flex-direction:column;background:var(--card);border:1px solid var(--line);border-radius:20px;
   padding:10px;cursor:pointer;color:var(--txt);text-align:left;font:inherit}
@@ -106,7 +102,6 @@ select.tm{width:auto;padding:8px 10px}
 .lgG.edit .lgM{display:flex}
 .lgG.edit .lgT{cursor:default;border-color:#8a9199}
 .lgG.edit .lgT:active{background:var(--card)}
-/* Logos des ligues : PNG 2x rendus depuis les SVG officiels, integres (aucun acces Internet requis) */
 .lh{display:flex;align-items:center;gap:14px;margin-bottom:6px}
 .lt{width:44px;height:44px;border-radius:12px;flex:none;background:#eef1f5 no-repeat center;background-size:contain;background-origin:content-box;padding:6px}
 .lh .sec{font-size:18px;font-weight:500;color:var(--txt);letter-spacing:0;margin:0}
@@ -125,7 +120,6 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 #fwNotes{white-space:pre-wrap;font:inherit;font-size:14px;line-height:1.5;color:var(--mut);max-height:50vh;overflow:auto;margin:0}
 #logsBox{display:none;background:#0a0b0d;color:#8fe08f;font-size:11px;line-height:1.4;padding:10px;border-radius:12px;
   max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;margin:14px 0 0}
-/* Tuiles de matchs (accueil) : defilement horizontal par fleches ou au doigt */
 .gmh{display:flex;align-items:center;gap:8px;margin:0 4px 10px}
 .gmh .sec{margin:0;flex:1;font-size:16px;letter-spacing:0;color:var(--txt)}
 .arr{width:38px;height:38px;border-radius:19px;border:1px solid #8a9199;background:transparent;color:var(--txt);
@@ -138,8 +132,6 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
   cursor:pointer;scroll-snap-align:start;user-select:none}
 .gt:active{background:#2a2f35}
 .gt.sent{border-color:var(--pri)}
-.gt.up{cursor:default}
-.gt.up:active{background:var(--field)}
 .gr{display:flex;align-items:center;gap:10px;margin:3px 0}
 .gr canvas{width:32px;height:32px;image-rendering:pixelated;background:#000;border-radius:8px;flex:none}
 .gab{flex:1;min-width:0;font-size:15px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -149,7 +141,6 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .gst .lv{color:#ff8a80;font-weight:500}
 .gst .lg{font-size:11px;letter-spacing:.06em}
 #gmHint{margin:10px 4px 0;text-align:center}
-/* Logos alternatifs, equipe par equipe : vignette allumee = logo alternatif utilise au tableau */
 .altR{align-items:flex-start}
 .altB{display:flex;gap:6px;flex:none}
 .altB .chip{padding:5px 12px;font-size:13px}
@@ -159,8 +150,9 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .altT canvas{width:40px;height:40px;image-rendering:pixelated;background:#000;border-radius:8px;opacity:.35}
 .altT.on{border-color:var(--pri);color:var(--pri)}
 .altT.on canvas{opacity:1}
-/* Accueil 5.1.0 : version (coin), apercu du tableau, raccourcis en icones, matchs a venir par ligue */
 .hdT{flex:1;min-width:0}
+#hdLg{width:48px;height:48px;border-radius:12px;margin-right:8px}
+#hdr b{color:var(--pri)}#hdr i{font-style:normal;font-weight:300}
 #homeFw{flex:none;border:none;border-radius:10px;background:var(--tonal);color:var(--pri);font-size:13px;font-weight:500;padding:7px 11px;cursor:pointer}
 #homeFw.new{background:var(--pri);color:#003258}
 #pv{display:block;width:100%;image-rendering:pixelated;background:#000;border-radius:10px}
@@ -184,7 +176,6 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .upR canvas{width:24px;height:24px;image-rendering:pixelated;background:#000;border-radius:6px}
 .upR span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upR span:last-child{color:var(--mut);font-size:13px}
-/* Menus "Equipe favorite" avec logos (le <select> reste en place, cache, pour sa logique) */
 .pk{width:58%;display:flex;align-items:center;gap:10px;font-size:15px;border-radius:12px;border:1px solid var(--line);
   padding:6px 10px;background:var(--field);color:var(--txt);cursor:pointer;text-align:left;min-height:44px}
 .pk canvas,.pko canvas{image-rendering:pixelated;background:#000;flex:none}
@@ -204,11 +195,11 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 
 <header>
   <button class="back" id="backBtn" onclick="goBack()" aria-label="Retour">&#8249;</button>
-  <div class="hdT"><h1 id="hdr">Tableau d'affichage Sports</h1><div class="hn" id="hdrName"></div></div>
+  <img id="hdLg" src="/icon.svg" alt="">
+  <div class="hdT"><h1 id="hdr"></h1><div class="hn" id="hdrName"></div></div>
   <button id="homeFw" onclick="goFw()"></button>
 </header>
 
-<!-- ===================== ACCUEIL ===================== -->
 <div class="view" id="v_home">
   <div class="card" id="pvCard" style="padding:12px">
     <canvas id="pv" width="1" height="1" onclick="go('param')"></canvas>
@@ -247,7 +238,6 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
   </div>
 </div>
 
-<!-- ===================== SPORTS ===================== -->
 <div class="view" id="v_sports">
   <div class="lgB"><span class="hint" id="lgHint"></span><button class="chip" id="lgEd" onclick="lgEditToggle()">Réorganiser</button></div>
   <div class="lgG" id="lgGrid">
@@ -489,7 +479,6 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 
 </div>
 
-<!-- ===================== METEO ===================== -->
 <div class="view" id="v_meteo">
 <div class="card">
   <div class="row"><label id="t_wx">Afficher Horloge et Météo</label>
@@ -501,7 +490,6 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 </div>
 </div>
 
-<!-- ===================== PARAMETRES ===================== -->
 <div class="view" id="v_param">
 <div class="card">
   <div class="row"><label id="t_speed">Vitesse de rotation</label><span class="val" id="sv">-</span></div>
@@ -742,7 +730,7 @@ const TRX={
   identMsg:["Le tableau affiche son adresse pendant 10 secondes.","The board shows its address for 10 seconds."],
   nameSaved:["Nom enregistré : le tableau affiche sa nouvelle adresse.","Name saved: the board shows its new address."],
   wifiQ:["Effacer le WiFi enregistré ? L'appareil redémarrera en mode point d'accès.","Erase saved WiFi ? The device will restart in access-point mode."],
-  home:["Tableau d'affichage Sports","Sports Scoreboard"],
+  home:["<b>Tableau</b><i> des sports</i>","<b>Sports</b><i> scoreboard</i>"],
   sports:["Sports","Sports"],
   meteo:["Météo","Weather"],
   param:["Paramètres","Settings"],
@@ -797,7 +785,8 @@ function showView(){
   for(const el of document.querySelectorAll('.view')) el.classList.remove('on');
   document.getElementById('v_'+(v||'home')).classList.add('on');
   backBtn.style.display = v ? 'block' : 'none';
-  hdr.textContent = viewTitle(v);
+  hdr.innerHTML = viewTitle(v);
+  hdLg.style.display = v ? 'none' : 'block';
   window.scrollTo(0,0);
   if(fwJump&&v==='param'){ fwJump=false; t_sys.scrollIntoView({behavior:'smooth',block:'start'}); }
   altRender();
@@ -810,7 +799,7 @@ function applyLang(){
   langEN.classList.toggle('on', lang==1);
   gmApplyLang();
   logsBtn.textContent = logsOpen ? TRX.logsHide[lang] : TRX.logsShow[lang];
-  hdr.textContent = viewTitle(curView());
+  hdr.innerHTML = viewTitle(curView());
   if(lastState) applyDynamic(lastState);   // re-traduit les parties dynamiques
   schShow();
   if(bdJson) bdRender();
