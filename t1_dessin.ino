@@ -1561,6 +1561,20 @@ void drawClockNFL(int px, const char* txt, uint16_t col) {
   }
 
 
+// Ligne de terrain (rangee du bas, y 31, libre sous les chiffres) : zones des buts rouges (4 LED),
+// terrain vert, 2 LED eteintes au milieu, ballon jaune. ballYd : 0 = but du visiteur (gauche).
+static void drawFieldLine(int px, int ballYd) {
+  const uint16_t red = C(200, 25, 25), green = C(0, 130, 35);
+  dma->drawFastHLine(px, 31, 4, red);
+  dma->drawFastHLine(px + 4, 31, 27, green);
+  dma->drawFastHLine(px + 33, 31, 27, green);
+  dma->drawFastHLine(px + 60, 31, 4, red);
+  int x = (ballYd < 50) ? 4 + ballYd * 27 / 50 : (ballYd == 50 ? 31 : 33 + (ballYd - 51) * 27 / 49);
+  if (ballYd == 100) x = 59;
+  dma->drawPixel(px + x, 31, C(255, 210, 0));
+  if (ballYd == 50) dma->drawPixel(px + 32, 31, C(255, 210, 0));
+}
+
 // NFL / NBA / NCAA : meme structure (GameESPN) et meme mise en page -> un seul dessin.
 // la / lh = logos 20x20 du visiteur et du local.
 static void drawPanelESPN(int px, const GameESPN& g, const uint16_t* la, const uint16_t* lh) {
@@ -1578,6 +1592,7 @@ static void drawPanelESPN(int px, const GameESPN& g, const uint16_t* la, const u
   } else {
     drawQuarterNFL(px, nbaPeriodLabel(g.period));                  // Q1-Q4, OT, 2OT
     if (g.poss) drawPossessionNFL(px, g.poss);     // ballon + fleche (NFL seulement : poss = 0 ailleurs)
+    if (g.ballYd >= 0) drawFieldLine(px, g.ballYd); // NFL / NCAA en jeu
     // Entre deux jeux le chrono est fige : c'est normal, l'API renvoie le temps arrete.
     drawClockNFL(px, g.clockStr, grey);
   }

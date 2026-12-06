@@ -220,6 +220,7 @@ struct GameESPN {
   bool wasOT;
   char timeStr[6];      // heure locale si pas commence
   uint8_t poss;         // possession du ballon (NFL) : 0 = inconnue, 1 = visiteur, 2 = local
+  int8_t ballYd;        // position du ballon (NFL/NCAA) : 0 = but du visiteur (gauche) .. 100 = but du local ; -1 = inconnue
 };
 typedef GameESPN GameNFL;
 typedef GameESPN GameNBA;

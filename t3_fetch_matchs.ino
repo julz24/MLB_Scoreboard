@@ -340,7 +340,8 @@ static void espnScoreboardFilter(JsonDocument& filter) {
   cpf["team"]["abbreviation"] = true;
   cpf["team"]["id"] = true;
   cpf["id"] = true;
-  cf["situation"]["possession"] = true;     // id de l'equipe qui a le ballon (present seulement en direct)
+  cf["situation"]["possession"] = true;
+  cf["situation"]["possessionText"] = true; // "PIT 45" / "50" : position du ballon (ligne de terrain)     // id de l'equipe qui a le ballon (present seulement en direct)
   cf["situation"]["lastPlay"]["scoreValue"] = true;             // dernier jeu : marqueur de l'animation de touche
   cf["situation"]["lastPlay"]["type"]["text"] = true;
   cf["situation"]["lastPlay"]["athletesInvolved"][0]["shortName"] = true;
@@ -372,6 +373,8 @@ static bool espnParseEvent(JsonObject ev, long todayDay, GameESPN& g, int abbrMa
   strcpy(g.homeAbbr, "???");
   g.awayScore = -1; g.homeScore = -1;
   g.poss = 0;
+  g.ballYd = -1;
+  String abA = "", abH = "";   // abreviations completes (avant troncature) pour lire possessionText
   strcpy(g.timeStr, "--:--");
   // Possession : situation.possession = id d'equipe ESPN (texte ou nombre selon l'endpoint) ; on compare a l'id de chaque participant.
   String possId = "";
@@ -385,6 +388,7 @@ static bool espnParseEvent(JsonObject ev, long todayDay, GameESPN& g, int abbrMa
     bool home = strcmp(c["homeAway"] | "home", "home") == 0;
     char* dst = home ? g.homeAbbr : g.awayAbbr;
     strncpy(dst, ab, abbrMax); dst[abbrMax] = 0;
+    if (home) abH = ab; else abA = ab;
     if (home) g.homeScore = sc; else g.awayScore = sc;
     if (possId.length()) {
       JsonVariant tv = c["team"]["id"]; if (tv.isNull()) tv = c["id"];
@@ -401,6 +405,18 @@ static bool espnParseEvent(JsonObject ev, long todayDay, GameESPN& g, int abbrMa
   g.halftime = (strstr(nm, "HALFTIME") != nullptr);
   g.wasOT = (g.state == 2 && g.period > 4);
   if (g.state != 1 || g.halftime) g.poss = 0;
+  // Position du ballon : possessionText = "<EQUIPE> <verges>" (verges depuis le but de cette equipe) ou "50".
+  const char* pt = comp["situation"]["possessionText"] | "";
+  if (g.state == 1 && !g.halftime && *pt) {
+    const char* sp = strrchr(pt, ' ');
+    int yd = atoi(sp ? sp + 1 : pt);
+    if (yd >= 0 && yd <= 50) {
+      String tm = sp ? String(pt).substring(0, sp - pt) : String("");
+      if (!sp || yd == 50)  g.ballYd = 50;
+      else if (tm == abA)   g.ballYd = yd;          // cote du visiteur (gauche)
+      else if (tm == abH)   g.ballYd = 100 - yd;    // cote du local (droite)
+    }
+  }
 
   if (g.state == 0 && hasDate) {                      // heure locale du debut
     long mins = atoi(dt + 11) * 60 + atoi(dt + 14) + tzOffsetSec / 60;

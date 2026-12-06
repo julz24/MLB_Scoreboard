@@ -791,6 +791,7 @@ bool fetchGamesCFL() {
       String ps = t["possession"] | "";
       ps.toLowerCase();
       g.poss = (g.state == 1 && !g.halftime) ? (ps == "away" ? 1 : ps == "home" ? 2 : 0) : 0;
+      g.ballYd = -1;                                  // le flux CFL ne donne pas la position du ballon
       strcpy(g.timeStr, "--:--");
       if (g.state == 0 && hasDate) {                      // heure locale du debut
         long mins = atoi(dt + 11) * 60 + atoi(dt + 14) + tzOffsetSec / 60;
