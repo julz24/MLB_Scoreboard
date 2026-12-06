@@ -195,6 +195,7 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 .pko:active{background:var(--act)}
 .pko.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .pko canvas{width:34px;height:34px;border-radius:8px}
+.gr canvas,.altT canvas,.upR canvas,.pk canvas,.pko canvas{background:none!important;border-radius:0;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 #nav,#navB,#navS{display:none}
 .thR{flex-direction:column;align-items:flex-start;gap:8px}.thR .altB{flex-wrap:wrap}
 .swa{display:flex;flex-wrap:wrap;gap:4px}.swa button,.swa label{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:2px solid transparent;position:relative}
