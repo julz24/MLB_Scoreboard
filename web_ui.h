@@ -338,6 +338,10 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
     <span class="ra"><button class="pill p-ton" id="t_testNhl" onclick="set('testGoal',0)">Tester</button>
     <label class="sw"><input type="checkbox" id="goalAnim" onchange="set('goalAnim',this.checked?1:0)"><span class="sl"></span></label></span>
   </div>
+  <div class="row"><label id="t_tvd">Délai télé</label><span class="val" id="tvv">-</span></div>
+  <input type="range" id="tvd" min="0" max="120" step="1" oninput="tvv.textContent=tvdTxt(this.value)"
+         onchange="set('tvd',this.value)">
+  <div class="hint" id="t_tvdH">Retarde pointages, chrono et animation de but pour suivre la télé.</div>
   <div class="row"><label id="t_standNhl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStNhl" onchange="set('showStNhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -766,7 +770,8 @@ const TR={
   t_liveNcaa:["Matchs en direct seulement","Live games only"],
   t_altLogoNhl:["Logos alternatifs","Alternate logos"],
   t_speed:["Vitesse de rotation","Rotation speed"], t_dmode:["Affichage des matchs","Game display"], dmR:["Rotation","Rotation"], dmS:["Défilement","Scrolling"],
-  t_sspd:["Vitesse du défilement","Scrolling speed"], t_wxm:["Prévisions sans sports","Forecast without sports"],
+  t_sspd:["Vitesse du défilement","Scrolling speed"], t_tvd:["Délai télé","TV delay"],
+  t_tvdH:["Retarde pointages, chrono et animation de but pour suivre la télé.","Delays scores, clock and goal animation to match TV."], t_wxm:["Prévisions sans sports","Forecast without sports"],
   t_wxmd:["Quand tous les sports sont éteints, ou en plein écran","When every sport is off, or full screen"], wmD:["3 jours","3 days"], wmH:["Horaire","Hourly"],
   t_wxo:["Météo plein écran","Full-screen weather"], t_wxod:["Durée","Duration"], t_wxof:["Afficher jusqu'à désactivation","Show until turned off"],
   t_ota:["Mise à jour manuelle","Manual update"],
@@ -959,6 +964,7 @@ function applyCol(keep){
 }
 setSk(+localStorage.sk||0); setLy(+localStorage.ly||0); setTh(+localStorage.th||0);
 
+function tvdTxt(v){ v=+v; return v?v+' s':(lang==0?'Aucun':'None'); }
 function set(k,v){fetch('/api/set?'+k+'='+encodeURIComponent(v)+'&_='+Date.now(),{cache:'no-store'})}   // encode : TA&M arrivait coupe en "TA"
 
 const SCH_DAYS=[['D','S'],['L','M'],['M','T'],['M','W'],['J','T'],['V','F'],['S','S']];
@@ -1104,6 +1110,7 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   document.getElementById('screen').checked=s.screen;wxforce.checked=s.wxforce;
   scrShow(!!s.scroll); wxmShow(s.wxmode|0); wxoShow(s);
   if(lastNavSp!==[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl].join()){ lastNavSp=[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl].join(); navRender(); }
+  if(document.activeElement!==tvd&&s.tvd!==undefined){ tvd.value=s.tvd; tvv.textContent=tvdTxt(s.tvd); }
   if(document.activeElement!==sspd&&s.sspd){ sspd.value=s.sspd; ssv.textContent=s.sspd+' px/s'; }
   if(typeof s.wildcard!=='undefined') wildcard.checked=s.wildcard;
   if(typeof s.wcNhl!=='undefined') wcNhl.checked=s.wcNhl;
@@ -1510,7 +1517,7 @@ function altRender(){
 function altSave(s,v){
   altLoc[s]={v:v,t:Date.now()+6000};
   if(lastState) lastState[ALTK[s]]=v;
-  set(ALTK[s],encodeURIComponent(v.split(',').filter(Boolean).join(',')));
+  set(ALTK[s],v.split(',').filter(Boolean).join(','));   // set() encode deja : un 2e encodage envoyait MTL%2COTT
   altRender(); pkSync(); gmLoad();
 }
 function altTap(s,ab){

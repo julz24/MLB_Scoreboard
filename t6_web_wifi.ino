@@ -154,6 +154,7 @@ void handleState() {
   j += ",\"wxforce\":" + String(cfgForceWeather ? "true" : "false");
   j += ",\"scroll\":" + String(cfgScroll ? "true" : "false");
   j += ",\"sspd\":" + String(cfgScrollSpd);
+  j += ",\"tvd\":" + String(cfgTvDelay);
   j += ",\"wxmode\":" + String(cfgWxMode);
   j += ",\"wxomin\":" + String(cfgWxOvrMin);
   j += ",\"wxo\":" + String(wxOverride() ? (wxOvrForever ? 2 : 1) : 0);
@@ -447,6 +448,7 @@ void handleSet() {
   if (server.hasArg("wxforce")) { cfgForceWeather = server.arg("wxforce").toInt() == 1; dirty = true; }
   if (server.hasArg("scroll"))  { cfgScroll = server.arg("scroll").toInt() == 1; dirty = true; }
   if (server.hasArg("sspd"))    { cfgScrollSpd = constrain(server.arg("sspd").toInt(), 10, 60); }
+  if (server.hasArg("tvd"))     { cfgTvDelay = constrain(server.arg("tvd").toInt(), 0, 120); }
   if (server.hasArg("wxmode"))  { cfgWxMode = server.arg("wxmode").toInt() ? 1 : 0; dirty = true; }
   if (server.hasArg("wxomin"))  { cfgWxOvrMin = constrain(server.arg("wxomin").toInt(), 5, 120);
                                  if (wxOvrOn && !wxOvrForever) wxOvrUntil = millis() + cfgWxOvrMin * 60000UL; }

@@ -526,6 +526,7 @@ void loop() {
   unsigned long now = millis();
   scheduleTick(now);
   boardScanStep();             // reponses de la recherche des autres tableaux (non bloquant)
+  nhlDelayPublish();           // delai tele LNH : affiche les fetchs dont le retard est passe
   if (animTick(now)) return;   // animation de but/touche en cours : elle a l'ecran pour elle seule (serveur web deja servi plus haut)
   if (identTick(now)) return;  // "Afficher l'adresse" : nom et IP plein ecran quelques secondes
   if (now - lastRotate >= (unsigned long)cfgRotationSec * 1000) {
@@ -557,7 +558,11 @@ void loop() {
   }
 
   wxOverride();                 // meteo plein ecran : s'eteint seule a l'echeance
-  if (scrollOwns) return;       // 7.1.0 : defilement : scrollTask a l'ecran pour elle seule (meteo, chrono, rendu)
+  if (scrollOwns) {             // chrono LNH : le texte descend chaque seconde, la bande le redessine
+    if (now - lastClockTick >= 250) { lastClockTick = now; tickNhlClock(false); }
+    return;
+  }
+  // 7.1.0 : defilement : scrollTask a l'ecran pour elle seule (meteo, chrono, rendu)
 
   // Animation limitee a PLUIE/BRUINE, NEIGE et SOLEIL (mouvement utile :
   // gouttes qui tombent, flocons qui volent, rayons qui pulsent). Lune/nuage/orage restent
@@ -578,7 +583,7 @@ void loop() {
   // Chrono NHL live : verifie 4x/s, ne redessine que quand la seconde change.
   if (now - lastClockTick >= 250) {
     lastClockTick = now;
-    tickNhlClock();
+    tickNhlClock(true);
   }
 
   if (dirty) {

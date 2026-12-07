@@ -300,10 +300,11 @@ static int pinMask(int k, int limit) {
 // de rattrapage quand une image est en retard). La meteo n'y entre pas (elle a son panneau ou est eteinte).
 volatile long scrollPos = 0;
 volatile bool scrollOwns = false;   // la tache de defilement a l'ecran (loop() ne dessine plus)
+// Favori fixe en defilement : seulement tant que son match n'est pas termine. Fini, il rejoint la bande.
 static bool favToday(int k) {
-  if (k == 0) return favIdxNHL >= 0;
-  if (k == 1) return favIdx >= 0;
-  if (k == 2) return favIdxNFL >= 0;
+  if (k == 0) return favIdxNHL >= 0 && gamesNHL[favIdxNHL].state != 2;
+  if (k == 1) return favIdx >= 0 && games[favIdx].state != 2;
+  if (k == 2) return favIdxNFL >= 0 && gamesNFL[favIdxNFL].state != 2;
   int L[48], p = 0; sportGameList(k, L, p); return p > 0;
 }
 // ScrollItem : voir a_venir.h (l'IDE Arduino genere les prototypes avant les structures du .ino)
@@ -353,7 +354,9 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
   int n = 0;
   auto add = [&](uint8_t kind, int k, int idx) { if (n < SCROLL_MAX) { it[n].kind = kind; it[n].k = k; it[n].idx = idx; n++; } };
   for (int k = 0; k < NSPORT; k++) {
-    if (!sportOn(k) || pinAt[k] >= 0) continue;
+    if (!sportOn(k)) continue;
+    bool pinned = pinAt[k] >= 0;               // sport epingle : son favori est au panneau epingle, ses autres matchs defilent
+    if (pinned) fixed[k] = true;
     int n0 = n;
     add(4, k, 0);                                             // logo de la ligue en tete de ses matchs
     if (k == 0) { if (favIdxNHL >= 0 && !fixed[0]) add(0, 0, favIdxNHL); for (int i = 0; i < rotCountNHL; i++) add(0, 0, rotListNHL[i]); }
@@ -363,7 +366,7 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
       int L[48], p = 0, m = sportGameList(k, L, p);
       for (int i = fixed[k] ? p : 0; i < m; i++) add(0, k, L[i]);
     }
-    if (!favToday(k) && favLaterOn(k)) add(1, k, 0);
+    if (!pinned && !favToday(k) && favLaterOn(k)) add(1, k, 0);
     if (n == n0 + 1) n = n0;                                  // rien a annoncer : pas de logo seul
   }
   int st = standTotal();

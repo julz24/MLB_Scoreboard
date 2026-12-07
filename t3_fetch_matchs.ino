@@ -507,6 +507,57 @@ bool fetchGamesNFL() {
 // ====================== FETCH NHL ======================
 // api-web.nhle.com : API "moderne" de la NHL (statsapi.web.nhl.com est
 // depreciee). Meme pattern de connexion/lecture PSRAM que fetchGames().
+// ---- Delai tele (LNH) ----
+// La tele est en retard sur le direct. Chaque fetch LNH est mis dans une file avec son heure et
+// n'est affiche (pointages, chrono, animation de but) qu'apres cfgTvDelay secondes.
+// Le chrono est recale sur l'instant D'AFFICHAGE (clockSyncMs + delai) : il descend depuis la valeur
+// de l'API comme si elle arrivait D secondes plus tard, donc chaque nouveau fetch garde exactement le
+// meme retard au lieu de ramener le tableau au direct. La detection des buts compare les fetchs
+// entre eux (nhlLive), pas l'affichage retarde : aucun but n'est perdu.
+GameNHL nhlLive[MAX_GAMES_NHL]; int nhlLiveN = 0;     // dernier fetch (direct, non affiche)
+struct NhlSnap { unsigned long t; int n; GameNHL g[MAX_GAMES_NHL]; GoalReq goal; };
+#define NHL_SNAPS 24                                   // 120 s max / fetch aux ~10 s, avec de la marge
+static NhlSnap* nhlQ = nullptr;
+static int nhlQHead = 0;
+static volatile int nhlQN = 0;
+// Appelee par fetchGamesNHL, dataMutex deja pris.
+static void nhlQueuePush(const void* goal) {   // goal = GoalReq (void* : prototype genere avant la struct)
+  if (!nhlQ) { nhlQ = (NhlSnap*)ps_malloc(sizeof(NhlSnap) * NHL_SNAPS); if (!nhlQ) return; }
+  if (nhlQN == NHL_SNAPS) { nhlQHead = (nhlQHead + 1) % NHL_SNAPS; nhlQN--; }   // file pleine : le plus vieux saute
+  NhlSnap& s = nhlQ[(nhlQHead + nhlQN) % NHL_SNAPS];
+  s.t = millis(); s.n = nhlLiveN;
+  for (int i = 0; i < nhlLiveN; i++) s.g[i] = nhlLive[i];
+  memcpy((void*)&s.goal, goal, sizeof(GoalReq));
+  nhlQN++;
+}
+// Appelee a chaque tour de loop() et apres chaque fetch : affiche les fetchs dont le delai est passe.
+// Rien encore d'affiche (demarrage) : le 1er fetch passe tout de suite pour ne pas laisser l'ecran vide.
+void nhlDelayPublish() {
+  if (nhlQN == 0 || !nhlQ) return;
+  unsigned long d = cfgTvDelay * 1000UL;
+  if (gameCountNHL > 0 && millis() - nhlQ[nhlQHead].t < d) return;
+  if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(50)) != pdTRUE) return;
+  bool any = false;
+  while (nhlQN > 0 && (millis() - nhlQ[nhlQHead].t >= d || gameCountNHL == 0)) {
+    NhlSnap& s = nhlQ[nhlQHead];
+    bool boot = (gameCountNHL == 0 && millis() - s.t < d);
+    for (int i = 0; i < s.n; i++) {
+      gamesNHL[i] = s.g[i];
+      if (!boot) gamesNHL[i].clockSyncMs = s.g[i].clockSyncMs + d;   // le chrono garde le retard choisi
+    }
+    gameCountNHL = s.n;
+    if (s.goal.pending) {
+      memcpy((void*)&goalReq, (const void*)&s.goal, sizeof(GoalReq));
+      goalReq.pending = true;
+    }
+    nhlQHead = (nhlQHead + 1) % NHL_SNAPS; nhlQN--;
+    any = true;
+    if (boot) break;
+  }
+  if (any) { buildRotationNHL(); dirty = true; }
+  xSemaphoreGive(dataMutex);
+}
+
 bool fetchGamesNHL() {
   struct tm tmNow;
   if (!getSportDay(tmNow)) { logAdd("fetchGamesNHL: NTP pas pret"); return false; }
@@ -552,10 +603,11 @@ bool fetchGamesNHL() {
   int n = 0;
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
+  GoalReq nhlGoal; memset((void*)&nhlGoal, 0, sizeof(nhlGoal));   // but detecte : part avec le fetch dans la file du delai tele
   // Pointages du fetch precedent (par id de match) pour detecter un but du favori.
   struct PrevScoreNHL { uint32_t id; int a, h; uint8_t st; } prevNhl[MAX_GAMES_NHL];
   int prevNhlN = 0;
-  for (int i = 0; i < gameCountNHL; i++) prevNhl[prevNhlN++] = { gamesNHL[i].id, gamesNHL[i].awayScore, gamesNHL[i].homeScore, gamesNHL[i].state };
+  for (int i = 0; i < nhlLiveN; i++) prevNhl[prevNhlN++] = { nhlLive[i].id, nhlLive[i].awayScore, nhlLive[i].homeScore, nhlLive[i].state };
   for (JsonObject gm : arr) {
     if (n >= MAX_GAMES_NHL) break;
     GameNHL g;
@@ -566,7 +618,8 @@ bool fetchGamesNHL() {
     g.homeScore = gm["homeTeam"]["score"] | -1;
 
     const char* gst = gm["gameState"] | "FUT";
-    if (strcmp(gst, "OFF") == 0 || strcmp(gst, "FINAL") == 0)      g.state = 2;
+    if (strcmp(gst, "OFF") == 0 || strcmp(gst, "FINAL") == 0 ||
+        strcmp(gst, "OVER") == 0)                                     g.state = 2;   // OVER : fin du match, quelques minutes avant FINAL
     else if (strcmp(gst, "LIVE") == 0 || strcmp(gst, "CRIT") == 0) g.state = 1;
     else                                                            g.state = 0;
 
@@ -591,16 +644,16 @@ bool fetchGamesNHL() {
     // de combien le chrono de l'API a baisse dans ce meme temps. Si api < dt, le
     // jeu a ete arrete (sifflet) pendant que notre chrono local continuait ;
     // ecart > 0 = notre affichage etait en avance sur l'API.
-    if (n < gameCountNHL && gamesNHL[n].state == 1 && g.state == 1 && !g.intermission &&
-        !gamesNHL[n].intermission && gamesNHL[n].period == g.period &&
-        strcmp(gamesNHL[n].homeAbbr, g.homeAbbr) == 0 &&
-        gamesNHL[n].clockSecs >= 0 && g.clockSecs >= 0) {
-      long dtS  = (long)((g.clockSyncMs - gamesNHL[n].clockSyncMs) / 1000UL);
-      long pred = gamesNHL[n].clockSecs - (gamesNHL[n].clockRunning ? dtS : 0);
+    if (n < nhlLiveN && nhlLive[n].state == 1 && g.state == 1 && !g.intermission &&
+        !nhlLive[n].intermission && nhlLive[n].period == g.period &&
+        strcmp(nhlLive[n].homeAbbr, g.homeAbbr) == 0 &&
+        nhlLive[n].clockSecs >= 0 && g.clockSecs >= 0) {
+      long dtS  = (long)((g.clockSyncMs - nhlLive[n].clockSyncMs) / 1000UL);
+      long pred = nhlLive[n].clockSecs - (nhlLive[n].clockRunning ? dtS : 0);
       if (pred < 0) pred = 0;
       logAdd("NHL chrono " + String(g.homeAbbr) + ": local=" + String(pred) + "s API=" + String(g.clockSecs) +
              "s ecart=" + String((long)g.clockSecs - pred) + "s | dt=" + String(dtS) + "s api=-" +
-             String(gamesNHL[n].clockSecs - g.clockSecs) + "s run=" + String(g.clockRunning ? 1 : 0));
+             String(nhlLive[n].clockSecs - g.clockSecs) + "s run=" + String(g.clockRunning ? 1 : 0));
     }
 
     // But du favori : son pointage a augmente depuis le fetch precedent, match en direct des deux cotes
@@ -611,16 +664,16 @@ bool fetchGamesNHL() {
         if (prevNhl[i].id != g.id) continue;
         if (prevNhl[i].st == 1 && ((favHome && prevNhl[i].h >= 0 && g.homeScore > prevNhl[i].h) ||
                                    (favAway && prevNhl[i].a >= 0 && g.awayScore > prevNhl[i].a))) {
-          strncpy(goalReq.abbr, cfgFavTeamNHL, 4); goalReq.abbr[4] = 0;
+          strncpy(nhlGoal.abbr, cfgFavTeamNHL, 4); nhlGoal.abbr[4] = 0;
           // Marqueur : dernier but du favori dans la liste du match ("N. Suzuki (12)").
           const char* who = ""; int gtd = 0;
           for (JsonObject gl : gm["goals"].as<JsonArray>())
             if (strcmp(gl["teamAbbrev"] | "", cfgFavTeamNHL) == 0) { who = gl["name"]["default"] | ""; gtd = gl["goalsToDate"] | 0; }
-          if (who[0] && gtd > 0) snprintf(goalReq.who, sizeof(goalReq.who), "%s (%d)", who, gtd);
-          else { strncpy(goalReq.who, who, sizeof(goalReq.who) - 1); goalReq.who[sizeof(goalReq.who) - 1] = 0; }
-          snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s", cfgFavTeamNHL,
+          if (who[0] && gtd > 0) snprintf(nhlGoal.who, sizeof(nhlGoal.who), "%s (%d)", who, gtd);
+          else { strncpy(nhlGoal.who, who, sizeof(nhlGoal.who) - 1); nhlGoal.who[sizeof(nhlGoal.who) - 1] = 0; }
+          snprintf(nhlGoal.score, sizeof(nhlGoal.score), "%s %d - %d %s", cfgFavTeamNHL,
                    favHome ? g.homeScore : g.awayScore, favHome ? g.awayScore : g.homeScore, favHome ? g.awayAbbr : g.homeAbbr);
-          goalReq.sport = 0; goalReq.kind = 0; goalReq.pending = true;
+          nhlGoal.sport = 0; nhlGoal.kind = 0; nhlGoal.pending = true;
           logAdd("NHL: BUT " + String(cfgFavTeamNHL));
         }
         break;
@@ -639,12 +692,12 @@ bool fetchGamesNHL() {
       mins = ((mins % 1440) + 1440) % 1440;
       snprintf(g.timeStr, sizeof(g.timeStr), "%02ld:%02ld", mins / 60, mins % 60);
     }
-    gamesNHL[n++] = g;
+    nhlLive[n++] = g;
   }
-  gameCountNHL = n;
-  buildRotationNHL();
-  dirty = true;
-  logAdd("NHL: " + String(gameCountNHL) + " matchs (favori idx=" + String(favIdxNHL) + ", rotation=" + String(rotCountNHL) + ")");
+  nhlLiveN = n;
+  nhlQueuePush(&nhlGoal);
+  logAdd("NHL: " + String(n) + " matchs" + (cfgTvDelay ? " (affiches dans " + String(cfgTvDelay) + " s, delai tele)" : ""));
   xSemaphoreGive(dataMutex);
+  nhlDelayPublish();
   return true;
 }

@@ -291,6 +291,7 @@ bool     schedReset     = true;      // reevaluer la cedule tout de suite (demar
 inline bool screenOn() { return cfgScreenOn && !schedBlank; }
 bool     cfgForceWeather = true;  // horloge/meteo sur le dernier panneau (meme defaut que loadCfg)
 bool     cfgScroll       = false; // 7.1.0 : les matchs (sauf favoris) defilent au lieu de tourner
+uint8_t  cfgTvDelay      = 0;     // delai tele LNH, secondes (0-120) : le tableau attend la tele
 uint8_t  cfgScrollSpd    = 30;    // vitesse du defilement, pixels par seconde (10-60)
 uint8_t  cfgWxMode       = 0;     // ecran meteo complet : 0 = 3 jours, 1 = horaire
 uint8_t  cfgWxOvrMin     = 15;    // duree de la meteo plein ecran demandee depuis la page (minutes)
@@ -388,6 +389,7 @@ void loadCfg() {
   cfgForceWeather = prefs.getBool("wxforce", true);
   cfgScroll       = prefs.getBool("scroll", false);
   cfgScrollSpd    = constrain(prefs.getUChar("sspd", 30), 10, 60);
+  cfgTvDelay      = min((int)prefs.getUChar("tvdly", 0), 120);
   cfgWxMode       = prefs.getUChar("wxmode", 0) ? 1 : 0;
   cfgWxOvrMin     = constrain(prefs.getUChar("wxomin", 15), 5, 120);
   cfgWildCard     = prefs.getBool("wildcard", false);
@@ -484,6 +486,7 @@ void saveCfg() {
   prefs.putBool("wxforce", cfgForceWeather);
   prefs.putBool("scroll", cfgScroll);
   prefs.putUChar("sspd", cfgScrollSpd);
+  prefs.putUChar("tvdly", cfgTvDelay);
   prefs.putUChar("wxmode", cfgWxMode);
   prefs.putUChar("wxomin", cfgWxOvrMin);
   prefs.putBool("wildcard", cfgWildCard);

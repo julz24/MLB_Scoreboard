@@ -1988,7 +1988,8 @@ void renderWeatherOnly() {
 // chrono (pas de fillScreen -> pas de scintillement). Ne fait rien pendant un
 // entracte ou si le chrono est arrete (clock.running=false) ; a chaque fetch
 // l'API recale la valeur.
-void tickNhlClock() {
+// draw = false en defilement : met seulement le texte a jour, scrollTask le dessine a sa prochaine image.
+void tickNhlClock(bool draw) {
   if (!screenOn() || nhlClockPx < 0) return;
   if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(50)) != pdTRUE) return;
   if (nhlClockIdx >= 0 && nhlClockIdx < gameCountNHL) {
@@ -2002,11 +2003,13 @@ void tickNhlClock() {
       snprintf(buf, sizeof(buf), "%02ld:%02ld", rem / 60, rem % 60);
       if (strcmp(buf, g.clockStr) != 0) {
         strncpy(g.clockStr, buf, 5); g.clockStr[5] = 0;
+        if (draw) {
         dma->fillRect(nhlClockPx + 48, 20, 32, 8, 0);       // efface seulement le chrono
         dma->setTextSize(1);
         dma->setTextColor(C(255, 255, 255));
         dma->setCursor(nhlClockPx + 64 - (int)(strlen(buf) * 6) / 2, 20);   // meme position que drawCenterLiveNHL()
         dma->print(buf);
+        }
       }
     }
   }
