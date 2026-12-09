@@ -304,14 +304,23 @@ void setup() {
 // Vrai si au moins un match est actuellement en direct. Lu par netTask,
 // qui est aussi l'unique ecrivain de games[]/gameCount -> pas de mutex
 // necessaire ici (meme tache, acces sequentiel).
-bool anyLiveGame()     { return anyLive(games,     gameCount);     }
-bool anyLiveGameNFL()  { return anyLive(gamesNFL,  gameCountNFL);  }
-bool anyLiveGameNHL()  { return anyLive(gamesNHL,  gameCountNHL);  }
-bool anyLiveGameNBA()  { return anyLive(gamesNBA,  gameCountNBA);  }
-bool anyLiveGameNCAA() { return anyLive(gamesNCAA, gameCountNCAA); }
-bool anyLiveGamePWHL() { return anyLive(gamesPWHL, gameCountPWHL); }
-bool anyLiveGameCFL()  { return anyLive(gamesCFL,  gameCountCFL);  }
-bool anyLiveGameEPL()  { return anyLive(gamesEPL,  gameCountEPL);  }
+// Un match dont l'heure de debut est passee compte aussi (voir anyDue) :
+// sinon le debut pouvait etre vu jusqu'a 15 min en retard.
+static int localNowMin() {
+  time_t t = time(nullptr);
+  if (t < 1600000000) return -1;                 // heure pas encore synchronisee
+  long s = ((long)(t % 86400) + tzOffsetSec + 86400L) % 86400L;
+  return s / 60;
+}
+#define LIVE_OR_DUE(g, n) (anyLive(g, n) || anyDue(g, n, localNowMin()))
+bool anyLiveGame()     { return LIVE_OR_DUE(games,     gameCount);     }
+bool anyLiveGameNFL()  { return LIVE_OR_DUE(gamesNFL,  gameCountNFL);  }
+bool anyLiveGameNHL()  { return LIVE_OR_DUE(gamesNHL,  gameCountNHL);  }
+bool anyLiveGameNBA()  { return LIVE_OR_DUE(gamesNBA,  gameCountNBA);  }
+bool anyLiveGameNCAA() { return LIVE_OR_DUE(gamesNCAA, gameCountNCAA); }
+bool anyLiveGamePWHL() { return LIVE_OR_DUE(gamesPWHL, gameCountPWHL); }
+bool anyLiveGameCFL()  { return LIVE_OR_DUE(gamesCFL,  gameCountCFL);  }
+bool anyLiveGameEPL()  { return LIVE_OR_DUE(gamesEPL,  gameCountEPL);  }
 
 // ====================== TACHE RESEAU (coeur separe) ======================
 void netTask(void* pv) {
