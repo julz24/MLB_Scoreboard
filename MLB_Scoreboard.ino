@@ -701,6 +701,9 @@ RTC_NOINIT_ATTR size_t logLen;
 RTC_NOINIT_ATTR uint32_t logMagic;
 SemaphoreHandle_t logMutex = NULL;   // protege logBuf/logLen : logAdd() est appele par netTask ET par loop()
 
+#define EV_MAX 2000
+char evBuf[EV_MAX + 1] = "";   // journal des buts (voir fin de logAdd), RAM normale : repart a vide au redemarrage
+size_t evLen = 0;
 void logAdd(const String& line) {
   char ts[9] = "--:--:--";
   struct tm t;
@@ -724,6 +727,23 @@ void logAdd(const String& line) {
   memcpy(logBuf + logLen, entry, n);
   logLen += n;
   logBuf[logLen] = '\0';
+  if (logMutex) xSemaphoreGive(logMutex);
+
+  // Journal des buts : les lignes marquees "BUT"/"Animation"/"Demarrage"/"score" restent
+  // apres que le journal principal (~1 min) les a oubliees. Affiche en tete de /api/logs.
+  if (line.indexOf("BUT") < 0 && line.indexOf("TOUCHE") < 0 && line.indexOf("PLACEMENT") < 0 &&
+      !line.startsWith("Animation") && line.indexOf("Demarrage") < 0 && line.indexOf(" score ") < 0) return;
+  if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
+  if (evLen + n > EV_MAX) {
+    size_t drop = evLen + n - EV_MAX;
+    const char* nl = (const char*)memchr(evBuf + drop, '\n', evLen - drop);   // coupe sur une fin de ligne
+    if (nl) drop = nl - evBuf + 1;
+    memmove(evBuf, evBuf + drop, evLen - drop);
+    evLen -= drop;
+  }
+  memcpy(evBuf + evLen, entry, n);
+  evLen += n;
+  evBuf[evLen] = 0;
   if (logMutex) xSemaphoreGive(logMutex);
 }
 // Au demarrage : garde le journal d'avant le redemarrage s'il est valide, puis note la cause.

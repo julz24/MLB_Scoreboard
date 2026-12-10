@@ -523,6 +523,7 @@ static volatile int nhlQN = 0;
 // Appelee par fetchGamesNHL, dataMutex deja pris.
 static void nhlQueuePush(const void* goal) {   // goal = GoalReq (void* : prototype genere avant la struct)
   if (!nhlQ) { nhlQ = (NhlSnap*)ps_malloc(sizeof(NhlSnap) * NHL_SNAPS); if (!nhlQ) return; }
+  if (nhlQN == NHL_SNAPS && nhlQ[nhlQHead].goal.pending) logAdd("NHL: BUT perdu (file du delai pleine)");
   if (nhlQN == NHL_SNAPS) { nhlQHead = (nhlQHead + 1) % NHL_SNAPS; nhlQN--; }   // file pleine : le plus vieux saute
   NhlSnap& s = nhlQ[(nhlQHead + nhlQN) % NHL_SNAPS];
   s.t = millis(); s.n = nhlLiveN;
@@ -549,6 +550,7 @@ void nhlDelayPublish() {
     if (s.goal.pending) {
       memcpy((void*)&goalReq, (const void*)&s.goal, sizeof(GoalReq));
       goalReq.pending = true;
+      logAdd("NHL: BUT " + String(s.goal.abbr) + " affiche (apres le delai tele)");
     }
     nhlQHead = (nhlQHead + 1) % NHL_SNAPS; nhlQN--;
     any = true;
@@ -662,6 +664,9 @@ bool fetchGamesNHL() {
       bool favHome = strcmp(g.homeAbbr, cfgFavTeamNHL) == 0, favAway = strcmp(g.awayAbbr, cfgFavTeamNHL) == 0;
       for (int i = 0; i < prevNhlN && (favHome || favAway); i++) {
         if (prevNhl[i].id != g.id) continue;
+        if (prevNhl[i].a != g.awayScore || prevNhl[i].h != g.homeScore)   // diagnostic : tout changement de pointage du favori
+          logAdd("NHL score " + String(g.awayAbbr) + " " + String(prevNhl[i].a) + "-" + String(prevNhl[i].h) + " -> " +
+                 String(g.awayScore) + "-" + String(g.homeScore) + " " + String(g.homeAbbr) + " (etat " + String(prevNhl[i].st) + "->" + String(g.state) + ")");
         if (prevNhl[i].st == 1 && ((favHome && prevNhl[i].h >= 0 && g.homeScore > prevNhl[i].h) ||
                                    (favAway && prevNhl[i].a >= 0 && g.awayScore > prevNhl[i].a))) {
           strncpy(nhlGoal.abbr, cfgFavTeamNHL, 4); nhlGoal.abbr[4] = 0;

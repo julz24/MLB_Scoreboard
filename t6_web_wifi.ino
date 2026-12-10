@@ -733,9 +733,15 @@ void handlePortalRoot() { portalUseAt = millis(); server.send_P(200, "text/html"
 // Journal (aussi servi en mode portail : on y voit pourquoi la connexion a echoue).
 void handleLogs() {
   // Copie sous mutex puis envoi hors mutex : netTask peut decaler logBuf a tout moment.
-  static char logCopy[LOG_MAX + 1];
+  static char logCopy[EV_MAX + LOG_MAX + 64];
   if (logMutex) xSemaphoreTake(logMutex, portMAX_DELAY);
-  memcpy(logCopy, logBuf, logLen + 1);
+  size_t p = 0;
+  if (evLen) {
+    p = snprintf(logCopy, 64, "===== Journal des buts =====\n");
+    memcpy(logCopy + p, evBuf, evLen); p += evLen;
+    p += snprintf(logCopy + p, 64, "===== Journal =====\n");
+  }
+  memcpy(logCopy + p, logBuf, logLen + 1);
   if (logMutex) xSemaphoreGive(logMutex);
   server.send(200, "text/plain", logCopy);
 }
