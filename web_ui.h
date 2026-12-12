@@ -206,6 +206,7 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 .nI.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .nI i{width:26px;text-align:center;font-style:normal;font-size:18px;flex:none}
 .nI .lt{width:26px;height:26px;border-radius:7px;padding:2px}
+.nN{margin-left:auto;font-weight:600;font-size:13px;color:var(--mut)}.nR.off .nN{opacity:.6}body.ly2 .nN{display:none}
 .nR{display:flex;align-items:center}.nR .nI{flex:1;min-width:0}.nR .sw{transform:scale(.72);margin:0 -4px 0 -6px}
 body.ly2 .nR{flex:none}body.ly2 .nR .sw{display:none}
 .nG{font-size:12px;font-weight:500;color:var(--mut);letter-spacing:.08em;margin:16px 12px 4px}
@@ -922,12 +923,12 @@ function thMeta(){ document.querySelector('meta[name=theme-color]').content=getC
 function navT(o){ document.body.classList.toggle('navO',!!o); }
 function navRender(){
   window.navOk=1; const v=curView();
-  const it=(k,ic,l)=>'<button class="nI'+(v==k?' on':'')+'" onclick="go(\''+k+'\');navT(0)">'+ic+'<span>'+l+'</span></button>';
+  const it=(k,ic,l,n)=>'<button class="nI'+(v==k?' on':'')+'" onclick="go(\''+k+'\');navT(0)">'+ic+'<span>'+l+'</span>'+(n?'<b class="nN">'+n+'</b>':'')+'</button>';
   let o='<div class="nT"><img src="/icon.svg" alt="">'+TRX.home[lang]+'</div><div class="nG">'+TRX.nGen[lang]+'</div>'+it('','<i>&#8962;</i>',TRX.nHome[lang]);
   o+=it('meteo','<i>&#9728;</i>',TRX.meteo[lang])+it('param','<i>&#9881;</i>',TRX.param[lang]);
   o+='<div class="nG">'+TRX.nLg[lang]+'</div>'+it('sports','<i>&#9638;</i>',TRX.nAll[lang]);
   for(const k of lgOrd){ const on=document.getElementById(SPID[k]).checked;
-    o+='<div class="nR">'+it(SPV[k],'<span class="lt lg-'+LGC[k]+'"></span>',LG[k][lang])+
+    o+='<div class="nR'+(on?'':' off')+'">'+it(SPV[k],'<span class="lt lg-'+LGC[k]+'"></span>',LG[k][lang],NG[k])+
       '<label class="sw"><input type="checkbox"'+(on?' checked':'')+' onchange="navSp('+k+',this.checked)"><span class="sl"></span></label></div>'; }
   nav.innerHTML=o;
   const a=nav.querySelector('.on'); if(a&&nav.scrollWidth>nav.clientWidth) nav.scrollLeft=a.offsetLeft-nav.clientWidth/2+a.offsetWidth/2;
@@ -1259,7 +1260,7 @@ document.addEventListener('click',e=>{
   if(!p) pinOpen=-1;
   pinSet(k, p ? m^(1<<(p-1)) : 0);
 });
-let lgEdit=false, lgOrd=[0,1,2,3,4,5,6,7];
+let lgEdit=false, lgOrd=[0,1,2,3,4,5,6,7], NG=[0,0,0,0,0,0,0,0];
 function lgOpen(k){ if(!lgEdit) go(SPV[k]); }
 function lgPlace(){
   const g=lgGrid;
@@ -1291,6 +1292,7 @@ function lgApply(s){
   lgEdTxt();
   const on=[s.spNhl,s.spMlb,s.spNfl,s.spNba,s.spNcaa,s.spPwhl,s.spCfl,s.spEpl];
   const n=[s.gamesNhl,s.games,s.gamesNfl,s.gamesNba,s.gamesNcaa,s.gamesPwhl,s.gamesCfl,s.gamesEpl];
+  if(n.join()!==NG.join()){ NG=n.map(x=>x||0); if(window.navOk) navRender(); }   // menu : matchs du jour, ligue a off comprise
   for(let k=0;k<SPV.length;k++){
     const N=document.getElementById('lgN'+k), L=document.getElementById('lgL'+k); if(!N) continue;
     const off=on[k]===false, c=n[k]||0, lv=(s.liveN||[])[k]||0;

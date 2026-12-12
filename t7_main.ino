@@ -349,23 +349,25 @@ void netTask(void* pv) {
 
     if (WiFi.status() == WL_CONNECTED && !otaActive) {   // aucun fetch pendant une OTA
       ensurePublicDns();   // le DHCP remet son DNS a chaque bail : on reimpose 1.1.1.1 avant les fetchs (sans effet si deja en place)
+      // Ligue a off : ses matchs sont lus quand meme, aux 15 min (nombre de matchs dans le menu de la page) ;
+      // le tableau les ignore (sportOn).
       // Apres un echec (WiFi faible, serveur lent), nouvel essai dans FETCH_RETRY_MS au lieu de l'intervalle
       // complet : un echec au demarrage laissait le sport sans matchs pendant 15 min.
-      if (cfgSportMLB && now - lastFetch >= fetchInterval) { lastFetch = now; if (!fetchGames()) lastFetch = millis() - fetchInterval + FETCH_RETRY_MS; else markDayRead(1); }
+      if (now - lastFetch >= (cfgSportMLB ? fetchInterval : FETCH_MS_SLOW)) { lastFetch = now; if (!fetchGames()) lastFetch = millis() - fetchInterval + FETCH_RETRY_MS; else markDayRead(1); }
 
       unsigned long fetchIntervalNhl = nhlFavLive() ? FETCH_FAV_MS_NHL : (anyLiveGameNHL() ? FETCH_MS : FETCH_MS_SLOW);
-      if (cfgSportNHL && now - lastFetchNHL >= fetchIntervalNhl) { lastFetchNHL = now; if (!fetchGamesNHL()) lastFetchNHL = millis() - fetchIntervalNhl + FETCH_RETRY_MS; else markDayRead(0); }
+      if (now - lastFetchNHL >= (cfgSportNHL ? fetchIntervalNhl : FETCH_MS_SLOW)) { lastFetchNHL = now; if (!fetchGamesNHL()) lastFetchNHL = millis() - fetchIntervalNhl + FETCH_RETRY_MS; else markDayRead(0); }
       if (cfgSportNHL) nhlSituationStep(now);   // avantage numerique (play-by-play), un match a la fois
 
       bool nflFavLive = cfgFavTeamNFL[0] && favIdxNFL >= 0 && favIdxNFL < gameCountNFL && gamesNFL[favIdxNFL].state == 1;
       unsigned long fetchIntervalNfl = nflFavLive ? FETCH_FAV_MS_NFL : (anyLiveGameNFL() ? FETCH_MS : FETCH_MS_SLOW);
-      if (cfgSportNFL && now - lastFetchNFL >= fetchIntervalNfl) { lastFetchNFL = now; if (!fetchGamesNFL()) lastFetchNFL = millis() - fetchIntervalNfl + FETCH_RETRY_MS; else markDayRead(2); }
+      if (now - lastFetchNFL >= (cfgSportNFL ? fetchIntervalNfl : FETCH_MS_SLOW)) { lastFetchNFL = now; if (!fetchGamesNFL()) lastFetchNFL = millis() - fetchIntervalNfl + FETCH_RETRY_MS; else markDayRead(2); }
 
       unsigned long fetchIntervalNba = anyLiveGameNBA() ? FETCH_MS : FETCH_MS_SLOW;
-      if (cfgSportNBA && now - lastFetchNBA >= fetchIntervalNba) { lastFetchNBA = now; if (!fetchGamesNBA()) lastFetchNBA = millis() - fetchIntervalNba + FETCH_RETRY_MS; else markDayRead(3); }
+      if (now - lastFetchNBA >= (cfgSportNBA ? fetchIntervalNba : FETCH_MS_SLOW)) { lastFetchNBA = now; if (!fetchGamesNBA()) lastFetchNBA = millis() - fetchIntervalNba + FETCH_RETRY_MS; else markDayRead(3); }
 
-      unsigned long fetchIntervalNcaa = anyLiveGameNCAA() ? FETCH_MS : FETCH_MS_SLOW;
-      if (cfgSportNCAA && now - lastFetchNCAA >= fetchIntervalNcaa) {
+      unsigned long fetchIntervalNcaa = (cfgSportNCAA && anyLiveGameNCAA()) ? FETCH_MS : FETCH_MS_SLOW;   // off : cycle des conferences aux 15 min
+      if (now - lastFetchNCAA >= (cfgSportNCAA ? fetchIntervalNcaa : FETCH_MS_SLOW)) {
         lastFetchNCAA = now;
         if (!fetchGamesNCAA() && ncaaCycleDone) lastFetchNCAA = millis() - fetchIntervalNcaa + FETCH_RETRY_MS;   // toutes les conferences en echec
         if (!ncaaCycleDone) lastFetchNCAA = millis() - fetchIntervalNcaa + 3000;
@@ -373,13 +375,13 @@ void netTask(void* pv) {
       }
 
       unsigned long fetchIntervalPwhl = anyLiveGamePWHL() ? FETCH_MS : FETCH_MS_SLOW;
-      if (cfgSportPWHL && now - lastFetchPWHL >= fetchIntervalPwhl) { lastFetchPWHL = now; if (!fetchGamesPWHL()) lastFetchPWHL = millis() - fetchIntervalPwhl + FETCH_RETRY_MS; else markDayRead(5); }
+      if (now - lastFetchPWHL >= (cfgSportPWHL ? fetchIntervalPwhl : FETCH_MS_SLOW)) { lastFetchPWHL = now; if (!fetchGamesPWHL()) lastFetchPWHL = millis() - fetchIntervalPwhl + FETCH_RETRY_MS; else markDayRead(5); }
 
       unsigned long fetchIntervalCfl = anyLiveGameCFL() ? FETCH_MS : FETCH_MS_SLOW;
-      if (cfgSportCFL && now - lastFetchCFL >= fetchIntervalCfl) { lastFetchCFL = now; if (!fetchGamesCFL()) lastFetchCFL = millis() - fetchIntervalCfl + FETCH_RETRY_MS; else markDayRead(6); }
+      if (now - lastFetchCFL >= (cfgSportCFL ? fetchIntervalCfl : FETCH_MS_SLOW)) { lastFetchCFL = now; if (!fetchGamesCFL()) lastFetchCFL = millis() - fetchIntervalCfl + FETCH_RETRY_MS; else markDayRead(6); }
 
       unsigned long fetchIntervalEpl = anyLiveGameEPL() ? FETCH_MS : FETCH_MS_SLOW;
-      if (cfgSportEPL && now - lastFetchEPL >= fetchIntervalEpl) { lastFetchEPL = now; if (!fetchGamesEPL()) lastFetchEPL = millis() - fetchIntervalEpl + FETCH_RETRY_MS; else markDayRead(7); }
+      if (now - lastFetchEPL >= (cfgSportEPL ? fetchIntervalEpl : FETCH_MS_SLOW)) { lastFetchEPL = now; if (!fetchGamesEPL()) lastFetchEPL = millis() - fetchIntervalEpl + FETCH_RETRY_MS; else markDayRead(7); }
 
       // Apres un ECHEC, on reessaie vite (2 min) au lieu d'attendre les 15 min
       // au complet -> evite qu'une icone perimee traine des heures si un

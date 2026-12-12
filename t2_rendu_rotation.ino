@@ -370,7 +370,18 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
     if (n == n0 + 1) n = n0;                                  // rien a annoncer : pas de logo seul
   }
   int st = standTotal();
-  for (int i = 0; i < st; i++) add(2, -1, i);
+  // Course LNH (meilleur 2e) : les 2 divisions puis la WC de leur conference, une seule fois chacune
+  // (Atlantique, Metropolitaine, Est WC, Centrale, Pacifique, Ouest WC). La rotation garde ses 8 cases.
+  int nMlbS = (cfgSportMLB && standValid && cfgShowStandMLB) ? (cfgWildCard ? 4 : 6) : 0;
+  bool race = cfgSportNHL && standValidNHL && cfgShowStandNHL && cfgWildCardNHL;
+  static const uint8_t RACE[6] = {0, 2, 1, 4, 6, 5};          // case = division*2 + (0 classement, 1 WC)
+  for (int i = 0; i < st; i++) {
+    if (race && i >= nMlbS && i < nMlbS + 8) {
+      if (i == nMlbS) for (int r = 0; r < 6; r++) add(2, -1, nMlbS + RACE[r]);
+      continue;
+    }
+    add(2, -1, i);
+  }
   if (n == 0) return;
 
   int nfree = nf - s, x0 = PX[fs[s]], span = (fs[nf - 1] + 1) * PANEL_RES_X - x0;

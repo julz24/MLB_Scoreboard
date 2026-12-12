@@ -466,7 +466,7 @@ bool fetchGamesNFL() {
     if (!espnParseEvent(ev, todayDay, g, 3)) continue;
 
     // Touche / placement du favori : +3 pts ou plus depuis le fetch precedent (le point supplementaire seul n'anime pas).
-    if (cfgFavTeamNFL[0] && g.state == 1) {
+    if (cfgSportNFL && cfgFavTeamNFL[0] && g.state == 1) {   // ligue a off : lue pour la page seulement, pas d'animation
       bool favHome = strcmp(g.homeAbbr, cfgFavTeamNFL) == 0, favAway = strcmp(g.awayAbbr, cfgFavTeamNFL) == 0;
       for (int i = 0; i < prevNflN && (favHome || favAway); i++) {
         if (strcmp(prevNfl[i].a, g.awayAbbr) != 0 || strcmp(prevNfl[i].h, g.homeAbbr) != 0) continue;
@@ -660,7 +660,7 @@ bool fetchGamesNHL() {
 
     // But du favori : son pointage a augmente depuis le fetch precedent, match en direct des deux cotes
     // (le 1er fetch apres demarrage n'a pas de "precedent" -> pas d'animation fantome).
-    if (cfgFavTeamNHL[0] && g.state == 1 && g.id) {
+    if (cfgSportNHL && cfgFavTeamNHL[0] && g.state == 1 && g.id) {   // ligue a off : pas d'animation
       bool favHome = strcmp(g.homeAbbr, cfgFavTeamNHL) == 0, favAway = strcmp(g.awayAbbr, cfgFavTeamNHL) == 0;
       for (int i = 0; i < prevNhlN && (favHome || favAway); i++) {
         if (prevNhl[i].id != g.id) continue;
