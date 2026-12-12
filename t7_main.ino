@@ -538,6 +538,7 @@ void loop() {
   scheduleTick(now);
   boardScanStep();             // reponses de la recherche des autres tableaux (non bloquant)
   nhlDelayPublish();           // delai tele LNH : affiche les fetchs dont le retard est passe
+  { static unsigned long lastWin = 0; if (now - lastWin >= 1000) { lastWin = now; winScan(); } }   // victoire du favori
   if (animTick(now)) return;   // animation de but/touche en cours : elle a l'ecran pour elle seule (serveur web deja servi plus haut)
   if (identTick(now)) return;  // "Afficher l'adresse" : nom et IP plein ecran quelques secondes
   if (now - lastRotate >= (unsigned long)cfgRotationSec * 1000) {

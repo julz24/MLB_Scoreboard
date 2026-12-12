@@ -317,6 +317,7 @@ static bool altListHas(const char* list, const char* ab) {
   return strstr(list, k) != nullptr;
 }
 bool     cfgGoalAnimNHL  = true;  // animation plein ecran quand le favori LNH marque
+bool     cfgWinAnim      = true;  // animation VICTOIRE quand le favori gagne (tous les sports)
 bool     cfgGoalAnimNFL  = true;  // animation plein ecran quand le favori NFL marque (>= 3 pts)
 // Les indicateurs AN/PP (LNH) et possession (NFL) sont toujours actifs (plus de reglage).
 
@@ -411,6 +412,7 @@ void loadCfg() {
   cfgWideNHL      = prefs.getBool("wideNhl", false);
   cfgGoalAnimNHL  = prefs.getBool("goalAnim", true);              // ancienne cle commune : garde le choix existant
   cfgGoalAnimNFL  = prefs.getBool("tdAnim", cfgGoalAnimNHL);
+  cfgWinAnim      = prefs.getBool("winAnim", true);
   cfgRankCFP      = prefs.getBool("rkCfp", false);
   cfgSportPWHL    = prefs.getBool("spPwhl", false);
   cfgLiveOnlyPWHL = prefs.getBool("livePwhl", false);
@@ -504,6 +506,7 @@ void saveCfg() {
   prefs.putBool("wideNhl", cfgWideNHL);
   prefs.putBool("goalAnim", cfgGoalAnimNHL);
   prefs.putBool("tdAnim", cfgGoalAnimNFL);
+  prefs.putBool("winAnim", cfgWinAnim);
   prefs.putBool("rkCfp", cfgRankCFP);
   prefs.putBool("spPwhl", cfgSportPWHL);
   prefs.putBool("livePwhl", cfgLiveOnlyPWHL);
@@ -649,7 +652,7 @@ bool ncaaFetched = false;   // au moins un cycle de fetch termine (evite un "auc
 unsigned long lastFetchNCAA = 0, lastStandNCAA = 0;
 // ---- Animation de but/touche + indicateurs AN/PP (LNH) et possession (NFL) ----
 // (cfgGoalAnimNHL / cfgGoalAnimNFL sont declares plus haut, avec les autres reglages cfg*, avant loadCfg().)
-struct GoalReq { volatile bool pending; uint8_t sport; uint8_t kind; char abbr[5]; char who[28]; char score[32]; };   // who = marqueur, score = pointage (fin d'animation)
+struct GoalReq { volatile bool pending; uint8_t sport; uint8_t kind; char abbr[6]; char who[28]; char score[32]; };   // who = marqueur, score = pointage (fin d'animation)
 GoalReq goalReq = {false, 0, 0, ""};
 // ---- Matchs a venir (t9_matchs_a_venir.ino) : ecrits par netTask sous dataMutex ----
 // (types NextFav / UpGame / UpDay dans a_venir.h : l'IDE Arduino genere les prototypes avant les structures du .ino)

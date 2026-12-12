@@ -628,6 +628,10 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row" style="margin-top:18px"><label id="t_panels">Nombre de panneaux</label></div>
   <div class="seg segw" id="panSeg"></div>
   <div class="hint" id="panHint" style="margin-top:10px"></div>
+  <div class="row" style="margin-top:18px"><label id="t_winAnim">Animation de victoire (favoris)</label>
+    <span class="ra"><button class="pill p-ton" id="t_testWin" onclick="set('testGoal',3)">Tester</button>
+    <label class="sw"><input type="checkbox" id="winAnim" onchange="set('winAnim',this.checked?1:0)"><span class="sl"></span></label></span>
+  </div>
 </div>
 
 <div class="card">
@@ -734,6 +738,7 @@ const TR={
   t_wideNhl:["Chronomètre en direct","Live Clock"],
   t_goalAnim:["Animation de but (favori)","Goal animation (favorite)"],
   t_tdAnim:["Animation de touché (favori)","Touchdown animation (favorite)"],
+  t_winAnim:["Animation de victoire (favoris)","Victory animation (favorites)"],t_testWin:["Tester","Test"],
   t_testNhl:["Tester","Test"],
   t_testNfl:["Tester","Test"],
   t_spNfl:["NFL","NFL"],
@@ -1116,7 +1121,7 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   if(typeof s.wildcard!=='undefined') wildcard.checked=s.wildcard;
   if(typeof s.wcNhl!=='undefined') wcNhl.checked=s.wcNhl;
   spMlb.checked=s.spMlb;spNhl.checked=s.spNhl;
-  spNfl.checked=s.spNfl;liveNfl.checked=s.liveNfl;liveNhl.checked=s.liveNhl;wideNhl.checked=!!s.wideNhl;if(typeof s.goalAnim!=='undefined'){goalAnim.checked=s.goalAnim;tdAnim.checked=s.tdAnim;}liveMlb.checked=s.liveMlb;
+  spNfl.checked=s.spNfl;liveNfl.checked=s.liveNfl;liveNhl.checked=s.liveNhl;wideNhl.checked=!!s.wideNhl;if(typeof s.goalAnim!=='undefined'){goalAnim.checked=s.goalAnim;tdAnim.checked=s.tdAnim;}if(typeof s.winAnim!=='undefined')winAnim.checked=s.winAnim;liveMlb.checked=s.liveMlb;
   showStMlb.checked=s.showStMlb;showStNhl.checked=s.showStNhl;showStNfl.checked=s.showStNfl;
   if(typeof s.spPwhl!=='undefined'){ spPwhl.checked=s.spPwhl; livePwhl.checked=s.livePwhl; }
   if(typeof s.spNba!=='undefined'){ spNba.checked=s.spNba; liveNba.checked=s.liveNba; showStNba.checked=s.showStNba; }

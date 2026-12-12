@@ -1271,14 +1271,14 @@ static void nhlHalf(float t, int wi) {
     return;
   }
   if (t < 3.5f) {
-    int n = min(nAll, (int)((t - 2.55f) / 0.13f) + 1);
+    int n = min(nAll, (int)((t - 2.55f) / min(0.13f, 0.85f / nAll)) + 1);   // mot long (VICTOIRE) : lettres plus rapides
     if (n >= nAll && ((int)(t * 10)) % 3 == 0) n = nAll - 1;   // le '!' clignote
     nhlWord(wi, &RCB18, n, anim.cBig);
     return;
   }
   if (t < 3.7f) { aFill(0); return; }
   if (t < 4.1f) return;
-  int n = min(nAll, (int)((t - 4.1f) / 0.12f) + 1);
+  int n = min(nAll, (int)((t - 4.1f) / min(0.12f, 0.75f / nAll)) + 1);
   nhlWord(wi, &RCB22, n, anim.cMain);
   if (t >= 4.35f) {
     float k = min(1.0f, (t - 4.35f) / 0.25f);
@@ -1352,14 +1352,17 @@ static void animStart() {
   animFreeAll();
   anim.fb = (uint16_t*)malloc(W * H * 2);
   if (!anim.fb) { logAdd("Animation : plus de RAM"); return; }   // on saute l'animation
-  anim.sport = goalReq.sport;
+  bool win = goalReq.kind == 2;                 // victoire : sequence du but LNH, ligue = goalReq.sport (0..7)
+  anim.sport = win ? 0 : goalReq.sport;
   aAscii(goalReq.who, anim.who, sizeof(anim.who));
   aAscii(goalReq.score, anim.score, sizeof(anim.score));
   if (anim.sport == 0) {
-    anim.logo = nhlLogoForDisplay(ab); anim.ln = NHL_LOGO_W;
-    uint32_t bg = nhlTeamRGB(ab), acc = 0;
+    uint32_t bg, acc = 0;
+    if (win) { anim.logo = winLogo(goalReq.sport, ab, anim.ln); bg = winRGB(goalReq.sport, ab); }
+    else { anim.logo = nhlLogoForDisplay(ab); anim.ln = NHL_LOGO_W; bg = nhlTeamRGB(ab); }
     bool found = false;
-    for (auto& e : ANIM_NHL_COL) if (strcmp(e.a, ab) == 0) { bg = e.bg; acc = e.acc; found = true; }
+    if (!win || goalReq.sport == 0)
+      for (auto& e : ANIM_NHL_COL) if (strcmp(e.a, ab) == 0) { bg = e.bg; acc = e.acc; found = true; }
     if (!found) acc = ((bg >> 16 & 255) * 35 / 100) << 16 | ((bg >> 8 & 255) * 35 / 100) << 8 | ((bg & 255) * 35 / 100);
     uint32_t e = 0;
     for (int sh = 0; sh <= 16; sh += 8) e |= (uint32_t)min(255, (int)((bg >> sh) & 255) + 50) << sh;
@@ -1370,7 +1373,8 @@ static void animStart() {
     uint16_t cb[3] = {light ? Wt : A, light ? A : Wt, light ? Wt : A};
     memcpy(anim.cMain, cm, sizeof(cm)); memcpy(anim.cBig, cb, sizeof(cb));
     anim.txt[0] = light ? A : Wt; anim.txt[1] = light ? Wt : A;
-    strcpy(anim.words[0], cfgLang == 0 ? "BUT" : "GOAL"); strcpy(anim.words[1], "GOAL");
+    if (win) { strcpy(anim.words[0], cfgLang == 0 ? "VICTOIRE" : "VICTORY"); strcpy(anim.words[1], "WIN"); }
+    else { strcpy(anim.words[0], cfgLang == 0 ? "BUT" : "GOAL"); strcpy(anim.words[1], "GOAL"); }
     for (int i = 0; i < 2; i++) { char s[14]; snprintf(s, sizeof(s), "%s!", anim.words[i]); anim.row[i] = aText(&RCB13, s, -1, 3); }
     if (!anim.who[0]) snprintf(anim.who, sizeof(anim.who), "%s!", anim.words[0]);
     anim.dur = ANIM_NHL_MS;
@@ -1398,7 +1402,7 @@ static void animStart() {
     anim.dur = ANIM_NFL_MS;
   }
   anim.t0 = millis(); anim.lastFrame = 0; anim.frames = 0; anim.active = true;
-  logAdd(String("Animation ") + (anim.sport == 0 ? "but " : "touche ") + ab + " : debut (" + anim.who + ")");
+  logAdd(String("Animation ") + (win ? "victoire " : anim.sport == 0 ? "but " : "touche ") + ab + " : debut (" + anim.who + ")");
 }
 
 static void animDrawFrame(unsigned long el) {
@@ -1417,7 +1421,7 @@ static void animDrawFrame(unsigned long el) {
 static bool animTick(unsigned long now) {
   if (!anim.active && goalReq.pending) {
     goalReq.pending = false;
-    bool on = goalReq.sport == 0 ? cfgGoalAnimNHL : cfgGoalAnimNFL;
+    bool on = goalReq.kind == 2 ? cfgWinAnim : goalReq.sport == 0 ? cfgGoalAnimNHL : cfgGoalAnimNFL;
     if (on && screenOn()) { animStart(); now = millis(); }   // 'now' date d'avant animStart : sinon now - t0 deborde et l'animation s'arrete aussitot
     else logAdd(String("Animation ignoree : ") + (!on ? "desactivee" : "ecran eteint"));
   }
@@ -2013,5 +2017,124 @@ void tickNhlClock(bool draw) {
       }
     }
   }
+  xSemaphoreGive(dataMutex);
+}
+
+// ====================== ANIMATION VICTOIRE ======================
+// Le favori gagne : meme sequence que le but LNH avec VICTOIRE, logo et couleur de l'equipe.
+// Ligue (goalReq.sport) dans l'ordre NSPORT : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL.
+// MLB : abbr = id numerique de l'equipe (logo et couleur sont indexes par id).
+const uint16_t* winLogo(int sp, const char* ab, int& ln) {
+  ln = 20;
+  switch (sp) {
+    case 0: ln = NHL_LOGO_W; return nhlLogoForDisplay(ab);
+    case 1: ln = MLB_LOGO_W; return mlbLogoById(atoi(ab));
+    case 2: return nflLogoByAbbrev(ab);
+    case 3: return nbaLogoByAbbrev(ab);
+    case 4: return ncaaLogo(ab);
+    case 5: return pwhlLogoByAbbrev(ab);
+    case 6: return cflLogo(ab);
+    case 7: return eplLogo(ab);
+  }
+  return nullptr;
+}
+uint32_t winRGB(int sp, const char* ab) {
+  switch (sp) {
+    case 0: return nhlTeamRGB(ab);
+    case 1: return mlbTeamRGB(atoi(ab));
+    case 2: { uint32_t p = nflTeamRGB(ab); for (auto& e : ANIM_NFL_COL) if (strcmp(e.a, ab) == 0) p = e.p; return p; }
+    case 3: return nbaTeamRGB(ab);
+    case 6: return cflTeamRGB(ab);
+    case 7: return eplTeamRGB(ab);
+  }
+  // NCAA / PWHL : pas de table de couleurs -> moyenne des pixels colores du logo
+  int ln; const uint16_t* lg = winLogo(sp, ab, ln);
+  uint32_t r = 0, g = 0, b = 0, n = 0;
+  for (int i = 0; lg && i < ln * ln; i++) {
+    uint16_t v = lg[i];
+    int R = (v >> 11) << 3, G = ((v >> 5) & 63) << 2, B = (v & 31) << 3;
+    int mx = max(R, max(G, B)), mn = min(R, min(G, B));
+    if (mx < 60 || mx - mn < 50) continue;           // noir, blanc et gris ignores
+    r += R; g += G; b += B; n++;
+  }
+  return n ? (r / n) << 16 | (g / n) << 8 | (b / n) : 0x203080;
+}
+
+// Un match du favori vu EN DIRECT puis FINAL -> victoire si le favori mene (une seule fois par match).
+// Lu sur les tableaux affiches : la LNH passe donc apres le delai tele, comme les buts.
+// Match deja final au demarrage : jamais vu en direct -> pas d'animation.
+struct WinSeen { uint8_t sp; uint32_t key; };
+static WinSeen winSeen[12];
+static int winSeenN = 0;
+static void winGame(int sp, const char* a, const char* h, int as, int hs, uint8_t st,
+                    bool favH, bool favA, const char* fav, const char* status) {
+  if (!favH && !favA) return;
+  uint32_t key = sp;
+  for (const char* q = a; *q; q++) key = key * 31 + *q;
+  key = key * 31 + '@';
+  for (const char* q = h; *q; q++) key = key * 31 + *q;
+  int i = 0;
+  while (i < winSeenN && !(winSeen[i].sp == sp && winSeen[i].key == key)) i++;
+  if (st == 1 && i == winSeenN) {
+    if (winSeenN == 12) { memmove(winSeen, winSeen + 1, sizeof(WinSeen) * 11); winSeenN--; }
+    winSeen[winSeenN++] = {(uint8_t)sp, key};
+  } else if (st == 2 && i < winSeenN) {
+    if (goalReq.pending || anim.active) return;     // animation en cours : on reessaie au prochain tour
+    memmove(winSeen + i, winSeen + i + 1, sizeof(WinSeen) * (winSeenN - i - 1)); winSeenN--;
+    int f = favH ? hs : as, o = favH ? as : hs;
+    if (f <= o) return;                             // defaite ou nul
+    const char* opp = favH ? a : h;
+    if (sp == 1) {                                  // MLB : abreviations depuis les ids
+      snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s", mlbAbbrById(atoi(fav)), f, o, mlbAbbrById(atoi(opp)));
+    } else snprintf(goalReq.score, sizeof(goalReq.score), "%s %d - %d %s", fav, f, o, opp);
+    strncpy(goalReq.abbr, fav, sizeof(goalReq.abbr) - 1); goalReq.abbr[sizeof(goalReq.abbr) - 1] = 0;
+    strncpy(goalReq.who, status, sizeof(goalReq.who) - 1); goalReq.who[sizeof(goalReq.who) - 1] = 0;
+    goalReq.sport = sp; goalReq.kind = 2; goalReq.pending = true;
+    logAdd(String("VICTOIRE ") + goalReq.score);
+  }
+}
+static void winEspn(int sp, const GameESPN* g, int n, const char* fav) {
+  for (int i = 0; i < n; i++)
+    winGame(sp, g[i].awayAbbr, g[i].homeAbbr, g[i].awayScore, g[i].homeScore, g[i].state,
+            strcmp(g[i].homeAbbr, fav) == 0, strcmp(g[i].awayAbbr, fav) == 0, fav, g[i].wasOT ? "F/OT" : "FINAL");
+}
+// Appelee par loop() ~ chaque seconde. Ligue a off : pas d'animation (elle est lue pour la page seulement).
+void winScan() {
+  if (!cfgWinAnim) return;
+  if (xSemaphoreTake(dataMutex, pdMS_TO_TICKS(20)) != pdTRUE) return;
+  if (cfgSportNHL && cfgFavTeamNHL[0])
+    for (int i = 0; i < gameCountNHL; i++) {
+      const GameNHL& g = gamesNHL[i];
+      winGame(0, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, strcmp(g.homeAbbr, cfgFavTeamNHL) == 0,
+              strcmp(g.awayAbbr, cfgFavTeamNHL) == 0, cfgFavTeamNHL, g.wasSO ? "F/TB" : g.wasOT ? "F/OT" : "FINAL");
+    }
+  if (cfgSportMLB && cfgFavTeam > 0) {
+    char fav[6]; snprintf(fav, sizeof(fav), "%d", cfgFavTeam);
+    for (int i = 0; i < gameCount; i++) {
+      const Game& g = games[i];
+      char a[6], h[6], st[8];
+      snprintf(a, sizeof(a), "%d", g.awayId); snprintf(h, sizeof(h), "%d", g.homeId);
+      if (g.inning > 9) snprintf(st, sizeof(st), "F/%d", g.inning); else strcpy(st, "FINAL");
+      winGame(1, a, h, g.awayScore, g.homeScore, g.state, g.homeId == cfgFavTeam, g.awayId == cfgFavTeam, fav, st);
+    }
+  }
+  if (cfgSportNFL && cfgFavTeamNFL[0]) winEspn(2, gamesNFL, gameCountNFL, cfgFavTeamNFL);
+  if (cfgSportNBA && cfgFavTeamNBA[0]) winEspn(3, gamesNBA, gameCountNBA, cfgFavTeamNBA);
+  if (cfgSportNCAA)                                // plusieurs favoris : deux favoris face a face -> le gagnant
+    for (int i = 0; i < gameCountNCAA; i++) {
+      const GameNCAA& g = gamesNCAA[i];
+      bool fh = false, fa = false;
+      for (int k = 0; k < 7; k++) if (ncaaFavActive(k)) { fh |= !strcmp(g.homeAbbr, cfgFavNCAA[k]); fa |= !strcmp(g.awayAbbr, cfgFavNCAA[k]); }
+      if (fh && fa) { fh = g.homeScore > g.awayScore; fa = !fh; }
+      winGame(4, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, fh, fa, fh ? g.homeAbbr : g.awayAbbr, g.wasOT ? "F/OT" : "FINAL");
+    }
+  if (cfgSportPWHL && cfgFavTeamPWHL[0])
+    for (int i = 0; i < gameCountPWHL; i++) {
+      const GamePWHL& g = gamesPWHL[i];
+      winGame(5, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, strcmp(g.homeAbbr, cfgFavTeamPWHL) == 0,
+              strcmp(g.awayAbbr, cfgFavTeamPWHL) == 0, cfgFavTeamPWHL, g.wasSO ? "F/TB" : g.wasOT ? "F/OT" : "FINAL");
+    }
+  if (cfgSportCFL && cfgFavTeamCFL[0]) winEspn(6, gamesCFL, gameCountCFL, cfgFavTeamCFL);
+  if (cfgSportEPL && cfgFavTeamEPL[0]) winEspn(7, gamesEPL, gameCountEPL, cfgFavTeamEPL);
   xSemaphoreGive(dataMutex);
 }

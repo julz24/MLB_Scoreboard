@@ -201,6 +201,7 @@ void handleState() {
   j += ",\"wideNhl\":" + String(cfgWideNHL ? "true" : "false");
   j += ",\"goalAnim\":" + String(cfgGoalAnimNHL ? "true" : "false");
   j += ",\"tdAnim\":" + String(cfgGoalAnimNFL ? "true" : "false");
+  j += ",\"winAnim\":" + String(cfgWinAnim ? "true" : "false");
   j += ",\"rkCfp\":" + String(cfgRankCFP ? "true" : "false");
   j += ",\"top25Poll\":\"" + String(top25Type) + "\"";
   j += ",\"spPwhl\":" + String(cfgSportPWHL ? "true" : "false");
@@ -480,7 +481,18 @@ void handleSet() {
   if (server.hasArg("wideNhl")) { cfgWideNHL = server.arg("wideNhl").toInt() == 1; dirty = true; }
   if (server.hasArg("goalAnim")) { cfgGoalAnimNHL = server.arg("goalAnim").toInt() == 1; }
   if (server.hasArg("tdAnim"))   { cfgGoalAnimNFL = server.arg("tdAnim").toInt() == 1; }
-  if (server.hasArg("testGoal")) {   // bouton "Tester" de la web UI : 0 = LNH, 1 = NFL touche, 2 = NFL placement (equipe favorite, sinon une equipe par defaut)
+  if (server.hasArg("winAnim")) { cfgWinAnim = server.arg("winAnim").toInt() == 1; }
+  if (server.hasArg("testGoal") && server.arg("testGoal").toInt() == 3) {   // "Tester" victoire : 1er sport avec un favori (sinon LNH MTL)
+    const char* favs[8] = {cfgFavTeamNHL, "", cfgFavTeamNFL, cfgFavTeamNBA, "", cfgFavTeamPWHL, cfgFavTeamCFL, cfgFavTeamEPL};
+    char mlb[6]; snprintf(mlb, sizeof(mlb), "%d", cfgFavTeam); if (cfgFavTeam > 0) favs[1] = mlb;
+    int sp = 0; while (sp < 8 && !favs[sp][0]) sp++;
+    if (sp == 8) { sp = 0; favs[0] = "MTL"; }
+    strncpy(goalReq.abbr, favs[sp], sizeof(goalReq.abbr) - 1); goalReq.abbr[sizeof(goalReq.abbr) - 1] = 0;
+    snprintf(goalReq.score, sizeof(goalReq.score), "%s 4 - 3", sp == 1 ? mlbAbbrById(cfgFavTeam) : goalReq.abbr);
+    strcpy(goalReq.who, "FINAL");
+    goalReq.sport = sp; goalReq.kind = 2; goalReq.pending = true;
+    logAdd(String("Test animation victoire ") + goalReq.abbr);
+  } else if (server.hasArg("testGoal")) {   // bouton "Tester" de la web UI : 0 = LNH, 1 = NFL touche, 2 = NFL placement (equipe favorite, sinon une equipe par defaut)
     int t = server.arg("testGoal").toInt();
     const char* fav = (t == 0) ? cfgFavTeamNHL : cfgFavTeamNFL;
     strncpy(goalReq.abbr, fav[0] ? fav : (t == 0 ? "MTL" : "KC"), 4); goalReq.abbr[4] = 0;
