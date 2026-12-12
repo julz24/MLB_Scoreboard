@@ -341,6 +341,7 @@ bool     cfgShowStandNCAA = true; // afficher le Top 6 (et activer le favori "To
 bool     cfgSportCFL      = false; // CFL active (desactivee par defaut)
 char     cfgFavTeamCFL[4] = "";    // code CFL favori (MTL, WPG, BC...) ; "" = aucun
 bool     cfgLiveOnlyCFL   = false; // CFL : matchs en direct seulement
+bool     cfgShowStandPWHL = true;  // classement Est / Ouest PWHL dans la rotation
 bool     cfgShowStandCFL  = true;  // classement Est / Ouest dans la rotation
 char     cfgAltCFL[40]    = ",";   // logos alternatifs CFL choisis equipe par equipe (meme format que cfgAltNHL)
 bool     cfgSportEPL      = false; // Premier League (EPL) active (desactivee par defaut)
@@ -424,6 +425,7 @@ void loadCfg() {
   cfgSportCFL     = prefs.getBool("spCfl", false);
   cfgLiveOnlyCFL  = prefs.getBool("liveCfl", false);
   cfgShowStandCFL = prefs.getBool("showStCfl", true);
+  cfgShowStandPWHL = prefs.getBool("showStPwhl", true);
   if (prefs.isKey("altCflL")) prefs.getString("altCflL", cfgAltCFL, sizeof(cfgAltCFL));
   else if (prefs.getBool("altLogoCfl", false)) {   // ancien interrupteur global
     strcpy(cfgAltCFL, ",");
@@ -518,6 +520,7 @@ void saveCfg() {
   prefs.putBool("spCfl", cfgSportCFL);
   prefs.putBool("liveCfl", cfgLiveOnlyCFL);
   prefs.putBool("showStCfl", cfgShowStandCFL);
+  prefs.putBool("showStPwhl", cfgShowStandPWHL);
   prefs.putString("altCflL", cfgAltCFL);
   prefs.putString("favCfl", String(cfgFavTeamCFL));
   prefs.putBool("spEpl", cfgSportEPL);
@@ -620,6 +623,7 @@ int  favIdxCFL = -1;
 int  rotListCFL[MAX_GAMES_CFL];
 int  rotCountCFL = 0, rotBaseCFL = 0;
 unsigned long lastFetchCFL = 0, lastStandCFL = 0;
+unsigned long lastStandPWHL = 0;
 
 GameEPL gamesEPL[MAX_GAMES_EPL];
 int  gameCountEPL = 0;
@@ -875,6 +879,18 @@ StandDivCFL standDivCFL[2] = {
   { "OUEST", "WEST", {}, 0 },
 };
 bool standValidCFL = false;
+
+// ====================== CLASSEMENT PWHL (globals) ======================
+// HockeyTech modulekit statviewtype standings (meme cle que les matchs) : conferences Est / Ouest.
+// 3 equipes par diapositive (rangs 1-3, 4-6...).
+struct StandTeamPWHL { char abbr[4]; int pts; };
+struct StandConfPWHL { const char* title; const char* titleEn; StandTeamPWHL teams[8]; int n; };
+StandConfPWHL standConfPWHL[2] = {
+  { "EST",   "EAST", {}, 0 },
+  { "OUEST", "WEST", {}, 0 },
+};
+bool standValidPWHL = false;
+int pwhlStandSlides() { return (standConfPWHL[0].n + 2) / 3 + (standConfPWHL[1].n + 2) / 3; }
 
 // ====================== CLASSEMENT EPL (globals) ======================
 // site.api.espn.com/apis/v2/sports/soccer/eng.1/standings : une seule table de 20 equipes,

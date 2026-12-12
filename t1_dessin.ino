@@ -118,6 +118,58 @@ uint32_t cflTeamRGB(const char* ab) {
   return 0xEBEBEB;
 }
 
+// Couleur par equipe PWHL (classement, animation victoire) : couleurs officielles des 6 equipes d'origine,
+// sinon couleur moyenne des pixels colores du logo, sans eclaircir (eclaircie, la Victoire tournait au rose).
+uint32_t pwhlTeamRGB(const char* ab) {
+  struct Entry { const char* a; uint32_t rgb; };
+  static const Entry kColors[] = {
+    {"MTL",0xA6192E},{"TOR",0x307FE2},{"BOS",0x2EA05A},{"OTT",0xC8102E},{"NY",0x00B2A9},{"MIN",0x8A5CC8},
+  };
+  for (auto &e : kColors) if (strcmp(e.a, ab)==0) return e.rgb;
+  const uint16_t* lg = pwhlLogoByAbbrev(ab);
+  uint32_t r = 0, g = 0, b = 0, n = 0;
+  for (int i = 0; lg && i < PWHL_LOGO_W * PWHL_LOGO_W; i++) {
+    uint16_t v = lg[i];
+    int R = (v >> 11) << 3, G = ((v >> 5) & 63) << 2, B = (v & 31) << 3;
+    int mx = max(R, max(G, B)), mn = min(R, min(G, B));
+    if (mx < 60 || mx - mn < 50) continue;           // noir, blanc et gris ignores
+    r += R; g += G; b += B; n++;
+  }
+  return n ? (r / n) << 16 | (g / n) << 8 | (b / n) : 0xEBEBEB;
+}
+
+// Classement PWHL : diapositive sl -> conference Est puis Ouest, 3 equipes par diapositive (rang en gris).
+void drawStandingsPWHL(int px, int sl) {
+  int c = 0, s0 = (standConfPWHL[0].n + 2) / 3;
+  if (sl >= s0) { c = 1; sl -= s0; }
+  StandConfPWHL& d = standConfPWHL[c];
+  uint16_t white = C(255, 255, 255), grey = C(140, 140, 140);
+  dma->setTextSize(1);
+  dma->setTextColor(white);
+  dma->setCursor(px + 2, 0);
+  dma->print(cfgLang == 0 ? d.title : d.titleEn);
+  dma->setTextColor(grey);
+  dma->setCursor(px + 62 - 18, 0);
+  dma->print("PTS");
+  for (int k = 0; k < 3; k++) {
+    int r = sl * 3 + k;
+    if (r >= d.n) break;
+    int y = 8 + k * 8;
+    dma->setTextColor(grey);
+    dma->setCursor(px + 2, y);
+    dma->print(r + 1);
+    uint32_t rgb = pwhlTeamRGB(d.teams[r].abbr);
+    dma->setTextColor(C((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
+    dma->setCursor(px + 10, y);
+    dma->print(d.teams[r].abbr);
+    char pts[5];
+    snprintf(pts, sizeof(pts), "%d", d.teams[r].pts);
+    dma->setTextColor(white);
+    dma->setCursor(px + 62 - (int)strlen(pts) * 6, y);
+    dma->print(pts);
+  }
+}
+
 // Couleur principale par equipe EPL pour le classement (eclaircie pour les DEL quand elle est trop foncee :
 // bleus marine, bordeaux). Code inconnu (equipe promue) -> blanc casse.
 uint32_t eplTeamRGB(const char* ab) {
@@ -707,14 +759,15 @@ void drawRaceNHL(int px, int div, int slot) {
 int standShown[10];
 int standShownN = 0;
 // Cle unique d'une division/diapositive de classement (MLB 0-5, NHL 16+, NFL 32+, NBA 48+, NCAA 64, CFL 80+, EPL 96+).
-static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC) {
+static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC, int nE) {
   if (c < nM) return c;
   if (c < nM + nH) return 16 + (c - nM);
   if (c < nM + nH + nF) return 32 + (c - nM - nH);
   if (c < nM + nH + nF + nB) return 48 + (c - nM - nH - nF);
   if (c < nM + nH + nF + nB + nN) return 64;
   if (c < nM + nH + nF + nB + nN + nC) return 80 + (c - nM - nH - nF - nB - nN);
-  return 96 + (c - nM - nH - nF - nB - nN - nC);
+  if (c < nM + nH + nF + nB + nN + nC + nE) return 96 + (c - nM - nH - nF - nB - nN - nC);
+  return 112 + (c - nM - nH - nF - nB - nN - nC - nE);
 }
 bool standIsShown(int key) {
   for (int i = 0; i < standShownN; i++) if (standShown[i] == key) return true;
@@ -747,7 +800,8 @@ int drawStandingsCombined(int px, int offset) {
   int nNcaa = (cfgSportNCAA && rankValidNCAA   && cfgShowStandNCAA) ? 1 : 0;
   int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
   int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
-  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl;
+  int nPwhl = (cfgSportPWHL && standValidPWHL  && cfgShowStandPWHL) ? pwhlStandSlides() : 0;
+  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl;
   if (total == 0) {                         // 4.2.0 : rien a montrer -> la meteo (une fois), plutot que "aucun match"
     if (wxPanelCount == 0 && !cfgForceWeather) { drawWeatherClock(px); wxPanels[wxPanelCount++] = px; }
     else drawEmptySlot(px, "-");
@@ -758,11 +812,11 @@ int drawStandingsCombined(int px, int offset) {
   (void)nEpl;
   for (int t = 0; t < total; t++) {          // saute ce qui est deja a l'ecran
     int cand = (combinedStandRot + offset + t) % total;
-    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
+    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl);
     if (!standIsShown(key)) { idx = cand; skipped = t; break; }
   }                                           // tout deja affiche (1 seule division) : on garde le 1er
   {
-    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl);
+    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl);
     standMarkShown(key);
   }
   drawStandSlot(px, idx);
@@ -777,7 +831,8 @@ int standTotal() {
   int nNcaa = (cfgSportNCAA && rankValidNCAA   && cfgShowStandNCAA) ? 1 : 0;
   int nCfl  = (cfgSportCFL  && standValidCFL   && cfgShowStandCFL)  ? 2 : 0;
   int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
-  return nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl;
+  int nPwhl = (cfgSportPWHL && standValidPWHL  && cfgShowStandPWHL) ? pwhlStandSlides() : 0;
+  return nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl;
 }
 // Dessine la case idx (0..standTotal()-1) du classement combine.
 void drawStandSlot(int px, int idx) {
@@ -803,7 +858,10 @@ void drawStandSlot(int px, int idx) {
   } else if (idx < nMlb + nNhl + nNfl + nNba + nNcaa + nCfl) {
     drawStandingsCFL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa);
   } else {
-    drawStandingsEPL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl);
+    int e = idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl;     // EPL puis PWHL (a la fin de la liste)
+    int nEpl = (cfgSportEPL && standValidEPL && cfgShowStandEPL) ? eplStandSlides() : 0;
+    if (e < nEpl) drawStandingsEPL(px, e);
+    else          drawStandingsPWHL(px, e - nEpl);
   }
 }
 
@@ -2044,10 +2102,11 @@ uint32_t winRGB(int sp, const char* ab) {
     case 1: return mlbTeamRGB(atoi(ab));
     case 2: { uint32_t p = nflTeamRGB(ab); for (auto& e : ANIM_NFL_COL) if (strcmp(e.a, ab) == 0) p = e.p; return p; }
     case 3: return nbaTeamRGB(ab);
+    case 5: return pwhlTeamRGB(ab);
     case 6: return cflTeamRGB(ab);
     case 7: return eplTeamRGB(ab);
   }
-  // NCAA / PWHL : pas de table de couleurs -> moyenne des pixels colores du logo
+  // NCAA : pas de table de couleurs -> moyenne des pixels colores du logo
   int ln; const uint16_t* lg = winLogo(sp, ab, ln);
   uint32_t r = 0, g = 0, b = 0, n = 0;
   for (int i = 0; lg && i < ln * ln; i++) {

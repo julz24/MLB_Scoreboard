@@ -207,6 +207,7 @@ void handleState() {
   j += ",\"spPwhl\":" + String(cfgSportPWHL ? "true" : "false");
   j += ",\"favPwhl\":\"" + String(cfgFavTeamPWHL) + "\"";
   j += ",\"livePwhl\":" + String(cfgLiveOnlyPWHL ? "true" : "false");
+  j += ",\"showStPwhl\":" + String(cfgShowStandPWHL ? "true" : "false");
   j += ",\"gamesPwhl\":" + String(gameCountPWHL);
   j += ",\"spNba\":" + String(cfgSportNBA ? "true" : "false");
   j += ",\"favNba\":\"" + String(cfgFavTeamNBA) + "\"";
@@ -504,7 +505,8 @@ void handleSet() {
     logAdd(String("Test animation ") + (t == 0 ? "LNH " : "NFL ") + goalReq.abbr);
   }
   if (server.hasArg("rkCfp")) { cfgRankCFP = server.arg("rkCfp").toInt() == 1; logAdd(String("ClassementNCAA: toggle -> ") + (cfgRankCFP ? "cfp" : "ap")); if (cfgSportNCAA) rankForceNCAA = true; }   // retelecharge le classement
-  if (server.hasArg("spPwhl")) { cfgSportPWHL = server.arg("spPwhl").toInt() == 1; dirty = true; if (cfgSportPWHL) lastFetchPWHL = millis() - FETCH_MS_SLOW - 1; }
+  if (server.hasArg("spPwhl")) { cfgSportPWHL = server.arg("spPwhl").toInt() == 1; dirty = true; if (cfgSportPWHL) { lastFetchPWHL = millis() - FETCH_MS_SLOW - 1; lastStandPWHL = millis() - STAND_MS - 1; } }
+  if (server.hasArg("showStPwhl")) { cfgShowStandPWHL = server.arg("showStPwhl").toInt() == 1; dirty = true; }
   if (server.hasArg("livePwhl")) { cfgLiveOnlyPWHL = server.arg("livePwhl").toInt() == 1; buildRotationPWHL(); }
   if (server.hasArg("favPwhl")) {
     String fw = server.arg("favPwhl");

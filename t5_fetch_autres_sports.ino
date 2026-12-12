@@ -982,3 +982,44 @@ bool fetchStandingsEPL() {
   logAdd("ClassementEPL: " + String(n) + " equipes, 1er " + String(tt[0].abbr) + " " + String(tt[0].pts) + " pts");
   return true;
 }
+
+// ====================== CLASSEMENT PWHL ======================
+// modulekit statviewtype standings, stat=conference : en-tete de conference ("Eastern Conference"),
+// puis ses equipes deja triees par rang. Saison courante choisie par l'API.
+bool fetchStandingsPWHL() {
+  String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=statviewtype&type=standings&stat=conference&key=";
+  url += PWHL_API_KEY;
+  url += "&fmt=json&client_code=pwhl&lang=en&league_id=1";
+  int blen = 0;
+  uint8_t* buf = httpsDownload("ClassementPWHL", "lscluster.hockeytech.com", url, 100000, blen);
+  if (!buf) return false;
+  JsonDocument filter;
+  JsonObject f = filter["SiteKit"]["Statviewtype"][0].to<JsonObject>();
+  f["team_code"] = true; f["points"] = true; f["conference_name"] = true;
+  JsonDocument doc(&psramAllocator);
+  DeserializationError err = deserializeJson(doc, (char*)buf, blen, DeserializationOption::Filter(filter));
+  free(buf);
+  if (err) { logAdd("ClassementPWHL: JSON " + String(err.c_str())); return false; }
+  StandTeamPWHL tt[2][8];
+  int nn[2] = {0, 0};
+  for (JsonObject r : doc["SiteKit"]["Statviewtype"].as<JsonArray>()) {
+    const char* code = r["team_code"] | "";
+    if (!code[0]) continue;                               // ligne d'en-tete de conference
+    int c = strstr(r["conference_name"] | "", "East") ? 0 : 1;
+    if (nn[c] >= 8) continue;
+    StandTeamPWHL& t = tt[c][nn[c]++];
+    strlcpy(t.abbr, code, sizeof(t.abbr));
+    t.pts = atoi(r["points"] | "0");                      // l'API donne des chaines
+  }
+  if (nn[0] + nn[1] == 0) { logAdd("ClassementPWHL: aucune equipe"); return false; }
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  for (int c = 0; c < 2; c++) {
+    for (int i = 0; i < nn[c]; i++) standConfPWHL[c].teams[i] = tt[c][i];
+    standConfPWHL[c].n = nn[c];
+  }
+  standValidPWHL = true;
+  dirty = true;
+  xSemaphoreGive(dataMutex);
+  logAdd("ClassementPWHL: " + String(nn[0]) + " Est, " + String(nn[1]) + " Ouest");
+  return true;
+}

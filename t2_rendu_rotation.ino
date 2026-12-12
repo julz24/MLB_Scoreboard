@@ -75,7 +75,7 @@ static bool sportHasContent(int k) {
     case 2: return favIdxNFL >= 0 || rotCountNFL > 0 || (cfgShowStandNFL && standValidNFL);
     case 3: return sportGameList(3, L, pinned) > 0 || (cfgShowStandNBA && standValidNBA);
     case 4: return sportGameList(4, L, pinned) > 0 || (cfgShowStandNCAA && rankValidNCAA);
-    case 5: return sportGameList(5, L, pinned) > 0;
+    case 5: return sportGameList(5, L, pinned) > 0 || (cfgShowStandPWHL && standValidPWHL);
     case 6: return sportGameList(6, L, pinned) > 0 || (cfgShowStandCFL && standValidCFL);
     case 7: return sportGameList(7, L, pinned) > 0 || (cfgShowStandEPL && standValidEPL);
   }
@@ -105,7 +105,8 @@ static void drawNewPrimary(int k, int px) {
   int n = sportGameList(k, L, pinned);
   // 4.2.0 : favori sans match aujourd'hui -> son prochain match, en alternance avec les autres matchs / le classement
   bool stand = (k == 3 && cfgShowStandNBA && standValidNBA) || (k == 4 && cfgShowStandNCAA && rankValidNCAA) ||
-               (k == 6 && cfgShowStandCFL && standValidCFL) || (k == 7 && cfgShowStandEPL && standValidEPL);
+               (k == 6 && cfgShowStandCFL && standValidCFL) || (k == 7 && cfgShowStandEPL && standValidEPL) ||
+               (k == 5 && cfgShowStandPWHL && standValidPWHL);
   if (pinned == 0 && favLaterNow(k, n > 0 || stand)) { drawFavLater(k, px); return; }
   if (n > 0) {
     int rb = sportRotBase(k);
@@ -142,6 +143,12 @@ static void drawNewPrimary(int k, int px) {
     }
     drawNoGameEPL(px);
   } else {
+    if (cfgShowStandPWHL && standValidPWHL) {                 // Est 1-3, Est 4-6, Ouest... a tour de role
+      int di = combinedStandRot % pwhlStandSlides();
+      standMarkShown(112 + di);
+      drawStandingsPWHL(px, di);
+      return;
+    }
     drawNoGamePWHL(px);
   }
 }
@@ -305,7 +312,13 @@ static bool favToday(int k) {
   if (k == 0) return favIdxNHL >= 0 && gamesNHL[favIdxNHL].state != 2;
   if (k == 1) return favIdx >= 0 && games[favIdx].state != 2;
   if (k == 2) return favIdxNFL >= 0 && gamesNFL[favIdxNFL].state != 2;
-  int L[48], p = 0; sportGameList(k, L, p); return p > 0;
+  int L[48], p = 0; sportGameList(k, L, p);
+  for (int i = 0; i < p; i++) {                    // LPHF, NBA, NCAA, LCF, EPL : aussi seulement si le match n'est pas termine
+    uint8_t st = k == 3 ? gamesNBA[L[i]].state : k == 4 ? gamesNCAA[L[i]].state : k == 5 ? gamesPWHL[L[i]].state :
+                 k == 6 ? gamesCFL[L[i]].state : gamesEPL[L[i]].state;
+    if (st != 2) return true;
+  }
+  return false;
 }
 // ScrollItem : voir a_venir.h (l'IDE Arduino genere les prototypes avant les structures du .ino)
 #define SCROLL_MAX 160

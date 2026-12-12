@@ -260,6 +260,7 @@ void setup() {
   lastStandNCAA = millis() - STAND_MS + 65000;         // Top 6 NCAA ~65 s
   lastFetchCFL  = millis() - FETCH_MS_SLOW + 75000;    // CFL  ~75 s
   lastStandCFL  = millis() - STAND_MS + 85000;         // classement CFL ~85 s
+  lastStandPWHL = millis() - STAND_MS + 95000;         // classement PWHL ~95 s
   lastFetchEPL  = millis() - FETCH_MS_SLOW + 95000;    // EPL  ~95 s
   lastStandEPL  = millis() - STAND_MS + 105000;        // classement EPL ~105 s
   bootAnimStop();    // fin du defilement : le panneau est a nouveau libre
@@ -409,6 +410,9 @@ void netTask(void* pv) {
       static bool standCflLastOk = false;
       unsigned long standIntervalCfl = standCflLastOk ? STAND_MS : WX_RETRY_MS;
       if (cfgSportCFL && now - lastStandCFL >= standIntervalCfl) { lastStandCFL = now; standCflLastOk = fetchStandingsCFL(); }
+      static bool standPwhlLastOk = false;
+      unsigned long standIntervalPwhl = standPwhlLastOk ? STAND_MS : WX_RETRY_MS;
+      if (cfgSportPWHL && now - lastStandPWHL >= standIntervalPwhl) { lastStandPWHL = now; standPwhlLastOk = fetchStandingsPWHL(); }
 
       static bool standEplLastOk = false;
       unsigned long standIntervalEpl = standEplLastOk ? STAND_MS : WX_RETRY_MS;

@@ -492,6 +492,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_livePwhl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="livePwhl" onchange="set('livePwhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_showStPwhl">Afficher classement</label>
+    <label class="sw"><input type="checkbox" id="showStPwhl" onchange="set('showStPwhl',this.checked?1:0)"><span class="sl"></span></label>
+  </div>
 </div>
 
 </div>
@@ -756,6 +759,7 @@ const TR={
   t_altLogoCfl:["Logos alternatifs","Alternate logos"],
   t_liveCfl:["Matchs en direct seulement","Live games only"],
   t_showStCfl:["Afficher classement","Show standings"],
+  t_showStPwhl:["Afficher classement","Show standings"],
   t_secEpl:["Premier League","Premier League"],
   t_spEpl:["Premier League","Premier League"],
   t_favEpl:["Équipe favorite","Favorite team"],
@@ -1123,7 +1127,7 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   spMlb.checked=s.spMlb;spNhl.checked=s.spNhl;
   spNfl.checked=s.spNfl;liveNfl.checked=s.liveNfl;liveNhl.checked=s.liveNhl;wideNhl.checked=!!s.wideNhl;if(typeof s.goalAnim!=='undefined'){goalAnim.checked=s.goalAnim;tdAnim.checked=s.tdAnim;}if(typeof s.winAnim!=='undefined')winAnim.checked=s.winAnim;liveMlb.checked=s.liveMlb;
   showStMlb.checked=s.showStMlb;showStNhl.checked=s.showStNhl;showStNfl.checked=s.showStNfl;
-  if(typeof s.spPwhl!=='undefined'){ spPwhl.checked=s.spPwhl; livePwhl.checked=s.livePwhl; }
+  if(typeof s.spPwhl!=='undefined'){ spPwhl.checked=s.spPwhl; livePwhl.checked=s.livePwhl; if(typeof s.showStPwhl!=='undefined') showStPwhl.checked=s.showStPwhl; }
   if(typeof s.spNba!=='undefined'){ spNba.checked=s.spNba; liveNba.checked=s.liveNba; showStNba.checked=s.showStNba; }
   if(typeof s.spCfl!=='undefined'){ spCfl.checked=s.spCfl; liveCfl.checked=s.liveCfl; showStCfl.checked=s.showStCfl; }
   if(typeof s.spEpl!=='undefined'){ spEpl.checked=s.spEpl; liveEpl.checked=s.liveEpl; showStEpl.checked=s.showStEpl; }
