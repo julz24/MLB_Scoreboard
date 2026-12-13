@@ -864,6 +864,22 @@ void drawStandSlot(int px, int idx) {
     else          drawStandingsPWHL(px, e - nEpl);
   }
 }
+// 8.2.2 : cases [start, start+cnt) du sport k (ordre NSPORT) dans la liste de drawStandSlot.
+void standRange(int k, int& start, int& cnt) {
+  int c[8] = {
+    (cfgSportMLB  && standValid    && cfgShowStandMLB)  ? (cfgWildCard    ? 4 : 6) : 0,
+    (cfgSportNHL  && standValidNHL && cfgShowStandNHL)  ? (cfgWildCardNHL ? 8 : 4) : 0,
+    (cfgSportNFL  && standValidNFL && cfgShowStandNFL)  ? 8 : 0,
+    (cfgSportNBA  && standValidNBA && cfgShowStandNBA)  ? 6 : 0,
+    (cfgSportNCAA && rankValidNCAA && cfgShowStandNCAA) ? 1 : 0,
+    (cfgSportCFL  && standValidCFL && cfgShowStandCFL)  ? 2 : 0,
+    (cfgSportEPL  && standValidEPL && cfgShowStandEPL)  ? eplStandSlides() : 0,
+    (cfgSportPWHL && standValidPWHL && cfgShowStandPWHL) ? pwhlStandSlides() : 0 };
+  static const uint8_t POS[8] = {1, 0, 2, 3, 4, 7, 5, 6};   // NHL MLB NFL NBA NCAA PWHL CFL EPL -> ordre des cases
+  start = 0;
+  for (int i = 0; i < POS[k]; i++) start += c[i];
+  cnt = c[POS[k]];
+}
 
 // Classement d'UN SEUL sport (0=MLB, 1=NHL, 2=NFL), memes slots et memes
 // fonctions de dessin que drawStandingsCombined() ci-dessus. Utilise dans

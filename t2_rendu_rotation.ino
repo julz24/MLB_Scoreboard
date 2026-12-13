@@ -380,20 +380,14 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
       for (int i = fixed[k] ? p : 0; i < m; i++) add(0, k, L[i]);
     }
     if (!pinned && !favToday(k) && favLaterOn(k)) add(1, k, 0);
+    // 8.2.2 : le classement de la ligue suit ses matchs. Course LNH (meilleur 2e) : les 2 divisions puis
+    // la WC de leur conference, une seule fois chacune (Atl, Metro, Est WC, Cent, Pac, Ouest WC).
+    int st0, stN;
+    standRange(k, st0, stN);
+    static const uint8_t RACE[6] = {0, 2, 1, 4, 6, 5};        // case = division*2 + (0 classement, 1 WC)
+    if (k == 0 && cfgWildCardNHL && stN == 8) for (int r = 0; r < 6; r++) add(2, -1, st0 + RACE[r]);
+    else for (int i = 0; i < stN; i++) add(2, -1, st0 + i);
     if (n == n0 + 1) n = n0;                                  // rien a annoncer : pas de logo seul
-  }
-  int st = standTotal();
-  // Course LNH (meilleur 2e) : les 2 divisions puis la WC de leur conference, une seule fois chacune
-  // (Atlantique, Metropolitaine, Est WC, Centrale, Pacifique, Ouest WC). La rotation garde ses 8 cases.
-  int nMlbS = (cfgSportMLB && standValid && cfgShowStandMLB) ? (cfgWildCard ? 4 : 6) : 0;
-  bool race = cfgSportNHL && standValidNHL && cfgShowStandNHL && cfgWildCardNHL;
-  static const uint8_t RACE[6] = {0, 2, 1, 4, 6, 5};          // case = division*2 + (0 classement, 1 WC)
-  for (int i = 0; i < st; i++) {
-    if (race && i >= nMlbS && i < nMlbS + 8) {
-      if (i == nMlbS) for (int r = 0; r < 6; r++) add(2, -1, nMlbS + RACE[r]);
-      continue;
-    }
-    add(2, -1, i);
   }
   if (n == 0) return;
 
