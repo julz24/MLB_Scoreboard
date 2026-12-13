@@ -228,6 +228,11 @@ void handleState() {
   j += ",\"liveEpl\":" + String(cfgLiveOnlyEPL ? "true" : "false");
   j += ",\"showStEpl\":" + String(cfgShowStandEPL ? "true" : "false");
   j += ",\"gamesEpl\":" + String(gameCountEPL);
+  j += ",\"spAhl\":" + String(cfgSportAHL ? "true" : "false");
+  j += ",\"favAhl\":\"" + String(cfgFavTeamAHL) + "\"";
+  j += ",\"liveAhl\":" + String(cfgLiveOnlyAHL ? "true" : "false");
+  j += ",\"showStAhl\":" + String(cfgShowStandAHL ? "true" : "false");
+  j += ",\"gamesAhl\":" + String(gameCountAHL);
   j += ",\"spNcaa\":" + String(cfgSportNCAA ? "true" : "false");
   for (int k = 0; k < 7; k++) j += ",\"favNc" + String(k) + "\":\"" + String(cfgFavNCAA[k]) + "\"";
   j += ",\"liveNcaa\":" + String(cfgLiveOnlyNCAA ? "true" : "false");
@@ -239,7 +244,7 @@ void handleState() {
   j += ",\"cfP12\":" + String(cfgNcaaConf[4] ? "true" : "false");
   j += ",\"cfHors\":" + String(cfgNcaaHors ? "true" : "false");
   j += ",\"gamesNcaa\":" + String(gameCountNCAA);
-  { // matchs EN DIRECT par sport (tuiles de la page Sports), ordre 0 NHL 1 MLB 2 NFL 3 NBA 4 NCAA 5 PWHL 6 CFL 7 EPL
+  { // matchs EN DIRECT par sport (tuiles de la page Sports), ordre 0 NHL 1 MLB 2 NFL 3 NBA 4 NCAA 5 PWHL 6 CFL 7 EPL 8 AHL
     int lv[NSPORT] = {0};
     for (int i = 0; i < gameCountNHL; i++)  if (gamesNHL[i].state == 1)  lv[0]++;
     for (int i = 0; i < gameCount; i++)     if (games[i].state == 1)     lv[1]++;
@@ -249,6 +254,7 @@ void handleState() {
     for (int i = 0; i < gameCountPWHL; i++) if (gamesPWHL[i].state == 1) lv[5]++;
     for (int i = 0; i < gameCountCFL; i++)  if (gamesCFL[i].state == 1)  lv[6]++;
     for (int i = 0; i < gameCountEPL; i++)  if (gamesEPL[i].state == 1)  lv[7]++;
+    for (int i = 0; i < gameCountAHL; i++)  if (gamesAHL[i].state == 1)  lv[8]++;
     j += ",\"liveN\":[";
     for (int k = 0; k < NSPORT; k++) j += (k ? "," : "") + String(lv[k]);
     j += "]"; }
@@ -269,7 +275,7 @@ void handleState() {
 }
 
 // ---- Tuiles de matchs (page d'accueil) ----
-// Un objet par match des sports actifs : s sport (0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL),
+// Un objet par match des sports actifs : s sport (0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL),
 // a/h abreviations, ka/kh cles MLB (id), as/hs pointage, st etat (0 a venir, 1 direct, 2 final),
 // p periode/manche, c chrono, t heure, f drapeaux (1 prol., 2 tirs de barrage, 4 entracte/mi-temps,
 // 8 haut de manche, 16 reporte).
@@ -309,6 +315,11 @@ void handleGames() {
   }
   if (cfgSportCFL)  gjESPN(j, 6, gamesCFL, gameCountCFL);
   if (cfgSportEPL)  gjESPN(j, 7, gamesEPL, gameCountEPL);
+  if (cfgSportAHL) for (int i = 0; i < gameCountAHL; i++) {
+    const GamePWHL& g = gamesAHL[i];
+    gjAdd(j, 8, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, g.period, "", g.timeStr,
+          (g.wasOT ? 1 : 0) | (g.wasSO ? 2 : 0) | (g.intermission ? 4 : 0)); j += "}";
+  }
   // 4.2.0 : prochaine journee des ligues actives (section "Matchs a venir", non cliquable) ; 6.1.0 : meme si elles jouent aujourd'hui.
   // d = date locale, n = jours d'ici la (1 = demain), t = heure locale ; MLB : abreviations + ids (ka / kh).
   j += "],\"u\":[";
@@ -380,6 +391,7 @@ void handleLogo() {
     case 5: px = pwhlLogoByAbbrev(a.c_str()); break;
     case 6: px = cflLogoByAbbrev(a.c_str(), server.hasArg("alt") ? server.arg("alt") == "1" : altListHas(cfgAltCFL, a.c_str())); break;
     case 7: px = eplLogoByAbbrev(a.c_str()); break;
+    case 8: px = ahlLogoByAbbrev(a.c_str()); break;
   }
   if (!px) { server.send(404, "text/plain", "aucun logo"); return; }
   static uint8_t buf[2 + 28 * 28 * 2];
@@ -401,7 +413,7 @@ void handleFrame() {
 void handleShow() {
   int s = server.arg("s").toInt();
   String a = server.arg("a"), h = server.arg("h");
-  if (s < 0 || s >= 7 || a.length() == 0 || a.length() > 5 || h.length() == 0 || h.length() > 5) { server.send(400, "text/plain", "parametres"); return; }
+  if (s < 0 || s >= NSPORT || a.length() == 0 || a.length() > 5 || h.length() == 0 || h.length() > 5) { server.send(400, "text/plain", "parametres"); return; }
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   bool prevOn = forceOn; int8_t prevSp = forceSp; char pa[6], ph[6];
   strcpy(pa, forceA); strcpy(ph, forceH);
@@ -484,10 +496,10 @@ void handleSet() {
   if (server.hasArg("tdAnim"))   { cfgGoalAnimNFL = server.arg("tdAnim").toInt() == 1; }
   if (server.hasArg("winAnim")) { cfgWinAnim = server.arg("winAnim").toInt() == 1; }
   if (server.hasArg("testGoal") && server.arg("testGoal").toInt() == 3) {   // "Tester" victoire : 1er sport avec un favori (sinon LNH MTL)
-    const char* favs[8] = {cfgFavTeamNHL, "", cfgFavTeamNFL, cfgFavTeamNBA, "", cfgFavTeamPWHL, cfgFavTeamCFL, cfgFavTeamEPL};
+    const char* favs[NSPORT] = {cfgFavTeamNHL, "", cfgFavTeamNFL, cfgFavTeamNBA, "", cfgFavTeamPWHL, cfgFavTeamCFL, cfgFavTeamEPL, cfgFavTeamAHL};
     char mlb[6]; snprintf(mlb, sizeof(mlb), "%d", cfgFavTeam); if (cfgFavTeam > 0) favs[1] = mlb;
-    int sp = 0; while (sp < 8 && !favs[sp][0]) sp++;
-    if (sp == 8) { sp = 0; favs[0] = "MTL"; }
+    int sp = 0; while (sp < NSPORT && !favs[sp][0]) sp++;
+    if (sp == NSPORT) { sp = 0; favs[0] = "MTL"; }
     strncpy(goalReq.abbr, favs[sp], sizeof(goalReq.abbr) - 1); goalReq.abbr[sizeof(goalReq.abbr) - 1] = 0;
     snprintf(goalReq.score, sizeof(goalReq.score), "%s 4 - 3", sp == 1 ? mlbAbbrById(cfgFavTeam) : goalReq.abbr);
     strcpy(goalReq.who, "FINAL");
@@ -513,6 +525,15 @@ void handleSet() {
     fw.toUpperCase();
     fw.toCharArray(cfgFavTeamPWHL, sizeof(cfgFavTeamPWHL));
     buildRotationPWHL();
+  }
+  if (server.hasArg("spAhl")) { cfgSportAHL = server.arg("spAhl").toInt() == 1; dirty = true; if (cfgSportAHL) { lastFetchAHL = millis() - FETCH_MS_SLOW - 1; lastStandAHL = millis() - STAND_MS - 1; } }
+  if (server.hasArg("showStAhl")) { cfgShowStandAHL = server.arg("showStAhl").toInt() == 1; dirty = true; }
+  if (server.hasArg("liveAhl")) { cfgLiveOnlyAHL = server.arg("liveAhl").toInt() == 1; buildRotationAHL(); }
+  if (server.hasArg("favAhl")) {
+    String fa = server.arg("favAhl");
+    fa.toUpperCase();
+    fa.toCharArray(cfgFavTeamAHL, sizeof(cfgFavTeamAHL));
+    buildRotationAHL();
   }
   if (server.hasArg("spNba")) { cfgSportNBA = server.arg("spNba").toInt() == 1; dirty = true; if (cfgSportNBA) { lastFetchNBA = millis() - FETCH_MS_SLOW - 1; lastStandNBA = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveNba")) { cfgLiveOnlyNBA = server.arg("liveNba").toInt() == 1; buildRotationNBA(); }
@@ -564,14 +585,14 @@ void handleSet() {
   }
   // Panneaux ou un sport n'est pas permis : inexistants, ou celui de la meteo.
   int pinOk = ((1 << cfgPanels) - 1) & ~(cfgForceWeather ? 1 << (cfgPanels - 1) : 0);
-  for (int k = 0; k < NSPORT; k++) {    // epingler un sport : pm0..pm7 = panneaux coches (bit 0 = panneau 1), 0 = rotation
+  for (int k = 0; k < NSPORT; k++) {    // epingler un sport : pm0..pm8 = panneaux coches (bit 0 = panneau 1), 0 = rotation
     char key[6]; snprintf(key, sizeof(key), "pm%d", k);
     if (!server.hasArg(key)) continue;
     int m = server.arg(key).toInt() & pinOk;
     for (int o = 0; o < NSPORT; o++) if (o != k) cfgPin[o] &= ~m;   // un seul sport par panneau : l'autre sport le perd
     cfgPin[k] = m;
   }
-  if (server.hasArg("tord")) {   // ordre des tuiles de la page Sports : 8 chiffres, chaque sport une fois (ex. 10234567)
+  if (server.hasArg("tord")) {   // ordre des tuiles de la page Sports : 9 chiffres, chaque sport une fois (ex. 102345678)
     String t = server.arg("tord");
     uint8_t o[NSPORT]; int seen = 0;
     if (t.length() == NSPORT) for (int k = 0; k < NSPORT; k++) { o[k] = t[k] - '0'; if (o[k] < NSPORT) seen |= 1 << o[k]; }

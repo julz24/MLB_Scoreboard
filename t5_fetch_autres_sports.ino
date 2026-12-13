@@ -72,24 +72,28 @@ static void nhlSituationStep(unsigned long now) {
 // Le scorebar renvoie aussi le dernier match joue meme s'il date de plusieurs
 // mois (ex. finale de mai) : on ne garde que les matchs dont la date LOCALE est
 // aujourd'hui, plus ceux en cours.
+const char* AHL_API_KEY = "50c2cd9b5e18e390";   // cle publique du site de l'AHL (theahl.com, comme Gameday)
 const char* PWHL_API_KEY = "446521baf8c38984";
 
-bool fetchGamesPWHL() {
+// 8.6.0 : meme scorebar HockeyTech pour la PWHL et l'AHL (cle et client_code differents).
+static bool fetchScorebarHT(bool ahl) {
+  const char* tag = ahl ? "AHL" : "PWHL";
   struct tm tmNow;
-  if (!getSportDay(tmNow)) { logAdd("fetchGamesPWHL: NTP pas pret"); return false; }
+  if (!getSportDay(tmNow)) { logAdd(String(tag) + ": NTP pas pret"); return false; }
   tzOffsetSec = computeTzOffset();
 
   const char* host = "lscluster.hockeytech.com";
   String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=scorebar&key=";
-  url += PWHL_API_KEY;
+  url += ahl ? AHL_API_KEY : PWHL_API_KEY;
   // Le "jour" du scorebar est en retard sur le notre (le 23 nov. a 6 h 52 HNE, il etait
   // encore le 22) : avec numberofdaysahead=1, les matchs d'aujourd'hui manquaient le matin.
   // On demande 3 jours de plus ; le filtre de date locale plus bas ne garde que les notres.
-  url += "&fmt=json&client_code=pwhl&lang=en&numberofdaysback=1&numberofdaysahead=3";
+  url += ahl ? "&fmt=json&client_code=ahl" : "&fmt=json&client_code=pwhl";
+  url += "&lang=en&numberofdaysback=1&numberofdaysahead=3";
 
   // ~2,5 Ko par match ; 5 jours = rarement plus de 20 matchs.
   int idx = 0;
-  uint8_t* buf = httpsDownload("fetchGamesPWHL", host, url, 200000, idx);
+  uint8_t* buf = httpsDownload(ahl ? "fetchGamesAHL" : "fetchGamesPWHL", host, url, 200000, idx);
   if (!buf) return false;
 
   JsonDocument filter;
@@ -105,18 +109,20 @@ bool fetchGamesPWHL() {
   JsonDocument doc(&psramAllocator);
   DeserializationError err = deserializeJson(doc, (char*)buf, idx, DeserializationOption::Filter(filter));
   free(buf);
-  if (err) { logAdd("fetchGamesPWHL: JSON " + String(err.c_str())); return false; }
+  if (err) { logAdd(String(tag) + ": JSON " + String(err.c_str())); return false; }
 
   JsonArray arr = doc["SiteKit"]["Scorebar"].as<JsonArray>();
-  if (arr.isNull()) { logAdd("fetchGamesPWHL: pas de SiteKit.Scorebar (cle changee?)"); return false; }
+  if (arr.isNull()) { logAdd(String(tag) + ": pas de SiteKit.Scorebar (cle changee?)"); return false; }
 
   long todayDay = nflDaysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
   int n = 0, total = 0;
+  GamePWHL* out = ahl ? gamesAHL : gamesPWHL;
+  int maxN = ahl ? MAX_GAMES_AHL : MAX_GAMES_PWHL;
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   for (JsonObject ev : arr) {
     total++;
-    if (n >= MAX_GAMES_PWHL) break;
+    if (n >= maxN) break;
     GamePWHL g;
     strncpy(g.awayAbbr, ev["VisitorCode"] | "???", 3); g.awayAbbr[3] = 0;
     strncpy(g.homeAbbr, ev["HomeCode"]    | "???", 3); g.homeAbbr[3] = 0;
@@ -133,10 +139,10 @@ bool fetchGamesPWHL() {
     else if (gs == 1 || gs == 0)                     g.state = 0;
     else {
       g.state = 1;
-      static int lastLoggedGs = -1;   // statut "en direct" encore non confirme : on le note une fois
-      if (gs != lastLoggedGs) {
-        lastLoggedGs = gs;
-        logAdd("PWHL: statut " + String(gs) + " \"" + String(gss) + "\" per=" + String(pns) +
+      static int lastLoggedGs[2] = {-1, -1};   // statut "en direct" encore non confirme : on le note une fois
+      if (gs != lastLoggedGs[ahl]) {
+        lastLoggedGs[ahl] = gs;
+        logAdd(String(tag) + ": statut " + String(gs) + " \"" + String(gss) + "\" per=" + String(pns) +
                " (match " + String(ev["ID"] | "?") + ") traite comme EN DIRECT");
       }
     }
@@ -163,16 +169,17 @@ bool fetchGamesPWHL() {
     } else if (g.state != 1) {
       continue;                                         // date illisible : seulement si en direct
     }
-    gamesPWHL[n++] = g;
+    out[n++] = g;
   }
-  gameCountPWHL = n;
-  buildRotationPWHL();
+  if (ahl) { gameCountAHL = n; buildRotationAHL(); } else { gameCountPWHL = n; buildRotationPWHL(); }
   dirty = true;
-  logAdd("PWHL: " + String(gameCountPWHL) + " matchs aujourd'hui sur " + String(total) +
-         " recus (favori idx=" + String(favIdxPWHL) + ", rotation=" + String(rotCountPWHL) + ")");
+  logAdd(String(tag) + ": " + String(n) + " matchs aujourd'hui sur " + String(total) +
+         " recus (favori idx=" + String(ahl ? favIdxAHL : favIdxPWHL) + ", rotation=" + String(ahl ? rotCountAHL : rotCountPWHL) + ")");
   xSemaphoreGive(dataMutex);
   return true;
 }
+bool fetchGamesPWHL() { return fetchScorebarHT(false); }
+bool fetchGamesAHL()  { return fetchScorebarHT(true); }
 
 // Matchs NBA du jour (heure locale) + ceux en cours. Meme filtre de jour que la NFL.
 bool fetchGamesNBA() {
@@ -1021,5 +1028,48 @@ bool fetchStandingsPWHL() {
   dirty = true;
   xSemaphoreGive(dataMutex);
   logAdd("ClassementPWHL: " + String(nn[0]) + " Est, " + String(nn[1]) + " Ouest");
+  return true;
+}
+
+// ====================== CLASSEMENT AHL (8.6.0) ======================
+// Meme API que la PWHL, stat=division : Atlantique, Nord, Centrale, Pacifique (equipes deja triees par rang).
+bool fetchStandingsAHL() {
+  String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=statviewtype&type=standings&stat=division&key=";
+  url += AHL_API_KEY;
+  url += "&fmt=json&client_code=ahl&lang=en&league_id=4";
+  int blen = 0;
+  uint8_t* buf = httpsDownload("ClassementAHL", "lscluster.hockeytech.com", url, 150000, blen);
+  if (!buf) return false;
+  JsonDocument filter;
+  JsonObject f = filter["SiteKit"]["Statviewtype"][0].to<JsonObject>();
+  f["team_code"] = true; f["points"] = true; f["division_name"] = true;
+  JsonDocument doc(&psramAllocator);
+  DeserializationError err = deserializeJson(doc, (char*)buf, blen, DeserializationOption::Filter(filter));
+  free(buf);
+  if (err) { logAdd("ClassementAHL: JSON " + String(err.c_str())); return false; }
+  static const char* DIV[4] = {"Atlantic", "North", "Central", "Pacific"};
+  StandTeamPWHL tt[4][10];
+  int nn[4] = {0, 0, 0, 0};
+  for (JsonObject r : doc["SiteKit"]["Statviewtype"].as<JsonArray>()) {
+    const char* code = r["team_code"] | "";
+    if (!code[0]) continue;                               // ligne d'en-tete de division
+    const char* dn = r["division_name"] | "";
+    int d = 0;
+    while (d < 4 && !strstr(dn, DIV[d])) d++;
+    if (d == 4 || nn[d] >= 10) continue;
+    StandTeamPWHL& t = tt[d][nn[d]++];
+    strlcpy(t.abbr, code, sizeof(t.abbr));
+    t.pts = atoi(r["points"] | "0");
+  }
+  if (nn[0] + nn[1] + nn[2] + nn[3] == 0) { logAdd("ClassementAHL: aucune equipe"); return false; }
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  for (int d = 0; d < 4; d++) {
+    for (int i = 0; i < nn[d]; i++) standDivAHL[d].teams[i] = tt[d][i];
+    standDivAHL[d].n = nn[d];
+  }
+  standValidAHL = true;
+  dirty = true;
+  xSemaphoreGive(dataMutex);
+  logAdd("ClassementAHL: " + String(nn[0]) + " Atl, " + String(nn[1]) + " Nord, " + String(nn[2]) + " Cent, " + String(nn[3]) + " Pac");
   return true;
 }

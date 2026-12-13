@@ -263,6 +263,8 @@ void setup() {
   lastStandPWHL = millis() - STAND_MS + 95000;         // classement PWHL ~95 s
   lastFetchEPL  = millis() - FETCH_MS_SLOW + 95000;    // EPL  ~95 s
   lastStandEPL  = millis() - STAND_MS + 105000;        // classement EPL ~105 s
+  lastFetchAHL  = millis() - FETCH_MS_SLOW + 115000;   // AHL  ~115 s
+  lastStandAHL  = millis() - STAND_MS + 125000;        // classement AHL ~125 s
   bootAnimStop();    // fin du defilement : le panneau est a nouveau libre
   render();          // affiche les matchs tout de suite
   logAdd("[t+" + String(millis() - tBoot) + "ms] boot termine, serveur actif");
@@ -322,6 +324,7 @@ bool anyLiveGameNCAA() { return LIVE_OR_DUE(gamesNCAA, gameCountNCAA); }
 bool anyLiveGamePWHL() { return LIVE_OR_DUE(gamesPWHL, gameCountPWHL); }
 bool anyLiveGameCFL()  { return LIVE_OR_DUE(gamesCFL,  gameCountCFL);  }
 bool anyLiveGameEPL()  { return LIVE_OR_DUE(gamesEPL,  gameCountEPL);  }
+bool anyLiveGameAHL()  { return LIVE_OR_DUE(gamesAHL,  gameCountAHL);  }
 
 // ====================== TACHE RESEAU (coeur separe) ======================
 void netTask(void* pv) {
@@ -384,6 +387,9 @@ void netTask(void* pv) {
       unsigned long fetchIntervalEpl = anyLiveGameEPL() ? FETCH_MS : FETCH_MS_SLOW;
       if (now - lastFetchEPL >= (cfgSportEPL ? fetchIntervalEpl : FETCH_MS_SLOW)) { lastFetchEPL = now; if (!fetchGamesEPL()) lastFetchEPL = millis() - fetchIntervalEpl + FETCH_RETRY_MS; else markDayRead(7); }
 
+      unsigned long fetchIntervalAhl = anyLiveGameAHL() ? FETCH_MS : FETCH_MS_SLOW;
+      if (now - lastFetchAHL >= (cfgSportAHL ? fetchIntervalAhl : FETCH_MS_SLOW)) { lastFetchAHL = now; if (!fetchGamesAHL()) lastFetchAHL = millis() - fetchIntervalAhl + FETCH_RETRY_MS; else markDayRead(8); }
+
       // Apres un ECHEC, on reessaie vite (2 min) au lieu d'attendre les 15 min
       // au complet -> evite qu'une icone perimee traine des heures si un
       // fetch rate au mauvais moment (ex: pile a la transition jour/nuit).
@@ -417,6 +423,10 @@ void netTask(void* pv) {
       static bool standEplLastOk = false;
       unsigned long standIntervalEpl = standEplLastOk ? STAND_MS : WX_RETRY_MS;
       if (cfgSportEPL && now - lastStandEPL >= standIntervalEpl) { lastStandEPL = now; standEplLastOk = fetchStandingsEPL(); }
+
+      static bool standAhlLastOk = false;
+      unsigned long standIntervalAhl = standAhlLastOk ? STAND_MS : WX_RETRY_MS;
+      if (cfgSportAHL && now - lastStandAHL >= standIntervalAhl) { lastStandAHL = now; standAhlLastOk = fetchStandingsAHL(); }
 
       static bool rankNcaaLastOk = false;
       unsigned long rankIntervalNcaa = rankNcaaLastOk ? STAND_MS : 10UL * 60UL * 1000UL;   // fichier lourd : 30 min si ok, 10 min si echec
@@ -565,7 +575,8 @@ void loop() {
     if (rotCountPWHL > 0) rotBasePWHL = (rotBasePWHL + 1) % rotCountPWHL;
     if (rotCountCFL > 0) rotBaseCFL = (rotBaseCFL + 1) % rotCountCFL;
     if (rotCountEPL > 0) rotBaseEPL = (rotBaseEPL + 1) % rotCountEPL;
-    sportWinRot = (sportWinRot + 1) % 840;  // fenetre de sports (840 = multiple de 1..8 : pas de saut quand le nombre de sports change)
+    if (rotCountAHL > 0) rotBaseAHL = (rotBaseAHL + 1) % rotCountAHL;
+    sportWinRot = (sportWinRot + 1) % 2520;  // fenetre de sports (2520 = multiple de 1..9 : pas de saut quand le nombre de sports change)
     combinedStandRot++;   // classement combine MLB+NHL (drawStandingsCombined fait le modulo)
     freeSportRot = (freeSportRot + 1) % NSPORT;
     forceOn = false;   // match choisi dans la page web : une seule etape, puis la rotation reprend
