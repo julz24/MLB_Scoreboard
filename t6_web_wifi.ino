@@ -197,6 +197,10 @@ void handleState() {
   j += ",\"altNhlAv\":\"";   // equipes qui ont un logo alternatif
   for (int i = 0; i < NHL_ALT_LOGO_COUNT; i++) { if (i) j += ","; j += NHL_ALT_LOGOS[i].abbr; }
   j += "\"";
+  j += ",\"remixNhl\":\"" + String(cfgRemixNHL) + "\"";
+  j += ",\"remixNhlAv\":\"";   // equipes qui ont un logo Hometown remix
+  for (int i = 0; i < NHL_REMIX_LOGO_COUNT; i++) { if (i) j += ","; j += NHL_REMIX_LOGOS[i].abbr; }
+  j += "\"";
   j += ",\"gamesNhl\":" + String(gameCountNHL);
   j += ",\"wideNhl\":" + String(cfgWideNHL ? "true" : "false");
   j += ",\"goalAnim\":" + String(cfgGoalAnimNHL ? "true" : "false");
@@ -357,7 +361,7 @@ void handleGames() {
 // Liste des logos alternatifs recue de la web UI ("WSH,CAR") -> ",WSH,CAR," ; on ne garde que les
 // equipes qui ont vraiment un logo alternatif (sport 0 = LNH, 6 = CFL). Construite a cote puis copiee.
 static void setAltList(String in, int sport, char* dst, size_t cap) {
-  char out[120] = ",";
+  char out[140] = ",";
   in.toUpperCase();
   int p = 0;
   while (p < (int)in.length()) {
@@ -365,8 +369,9 @@ static void setAltList(String in, int sport, char* dst, size_t cap) {
     String ab = in.substring(p, c); ab.trim();
     p = c + 1;
     if (ab.length() < 2 || ab.length() > 3) continue;
-    bool ok = sport == 0 ? nhlAltLogoByAbbrev(ab.c_str()) != nullptr
-                         : cflLogoByAbbrev(ab.c_str(), true) != cflLogoByAbbrev(ab.c_str(), false);
+    bool ok = sport == 0  ? nhlAltLogoByAbbrev(ab.c_str()) != nullptr
+            : sport == 10 ? nhlRemixLogoByAbbrev(ab.c_str()) != nullptr   // 10 = Hometown remix LNH
+                          : cflLogoByAbbrev(ab.c_str(), true) != cflLogoByAbbrev(ab.c_str(), false);
     if (!ok || altListHas(out, ab.c_str()) || strlen(out) + ab.length() + 2 > cap) continue;
     strcat(out, ab.c_str()); strcat(out, ",");
   }
@@ -382,7 +387,11 @@ void handleLogo() {
   switch (s) {
     case 0:   // alt=1 / alt=0 : force le logo alternatif / normal (vignettes "Logos alternatifs")
       if (!server.hasArg("alt")) px = nhlLogoForDisplay(a.c_str());
-      else { if (server.arg("alt") == "1") px = nhlAltLogoByAbbrev(a.c_str()); if (!px) px = nhlLogoByAbbrev(a.c_str()); }
+      else {   // alt=1 alternatif, alt=2 Hometown remix, alt=0 regulier
+        String m = server.arg("alt");
+        if (m == "1") px = nhlAltLogoByAbbrev(a.c_str()); else if (m == "2") px = nhlRemixLogoByAbbrev(a.c_str());
+        if (!px) px = nhlLogoByAbbrev(a.c_str());
+      }
       w = NHL_LOGO_W; h = NHL_LOGO_H; break;
     case 1: px = mlbLogoById(a.toInt()); w = MLB_LOGO_W; h = MLB_LOGO_H; break;
     case 2: px = nflLogoByAbbrev(a.c_str()); break;
@@ -485,6 +494,7 @@ void handleSet() {
   if (server.hasArg("spMlb")) { cfgSportMLB = server.arg("spMlb").toInt() == 1; dirty = true; if (cfgSportMLB) { lastFetch = millis() - FETCH_MS_SLOW - 1; lastStand = millis() - STAND_MS - 1; } }
   if (server.hasArg("spNhl")) { cfgSportNHL = server.arg("spNhl").toInt() == 1; dirty = true; if (cfgSportNHL) { lastFetchNHL = millis() - FETCH_MS_SLOW - 1; lastStandNHL = millis() - STAND_MS - 1; } }
   if (server.hasArg("altNhl")) { setAltList(server.arg("altNhl"), 0, cfgAltNHL, sizeof(cfgAltNHL)); dirty = true; }
+  if (server.hasArg("remixNhl")) { setAltList(server.arg("remixNhl"), 10, cfgRemixNHL, sizeof(cfgRemixNHL)); dirty = true; }
   if (server.hasArg("favNhl")) {
     String fn = server.arg("favNhl");
     fn.toUpperCase();

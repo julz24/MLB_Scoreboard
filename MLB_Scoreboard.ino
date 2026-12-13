@@ -312,7 +312,8 @@ bool     cfgSportNHL     = true;  // NHL actif
 char     cfgFavTeamNHL[4] = "";    // abreviation NHL favorite ; "" = aucun (choisi dans la web UI)
 // Logos alternatifs choisis equipe par equipe : liste ",WSH,CAR," (virgule avant et apres chaque code).
 // Seules les equipes qui ont un logo alternatif peuvent y figurer (valide a la reception, /api/set).
-char     cfgAltNHL[120]  = ",WSH,";
+char     cfgAltNHL[136]  = ",WSH,";
+char     cfgRemixNHL[136] = ",";   // logos "Hometown remix" (meme format ; passe avant l'alternatif)
 static bool altListHas(const char* list, const char* ab) {
   char k[8]; snprintf(k, sizeof(k), ",%s,", ab);
   return strstr(list, k) != nullptr;
@@ -415,6 +416,7 @@ void loadCfg() {
     strcpy(cfgAltNHL, ",");
     for (int i = 0; i < NHL_ALT_LOGO_COUNT; i++) { strcat(cfgAltNHL, NHL_ALT_LOGOS[i].abbr); strcat(cfgAltNHL, ","); }
   }   // sinon : ",WSH," (Washington etait toujours en alternatif)
+  if (prefs.isKey("remixNhl")) prefs.getString("remixNhl", cfgRemixNHL, sizeof(cfgRemixNHL));
   cfgWideNHL      = prefs.getBool("wideNhl", false);
   cfgGoalAnimNHL  = prefs.getBool("goalAnim", true);              // ancienne cle commune : garde le choix existant
   cfgGoalAnimNFL  = prefs.getBool("tdAnim", cfgGoalAnimNHL);
@@ -515,6 +517,7 @@ void saveCfg() {
   prefs.putBool("spMlb", cfgSportMLB);
   prefs.putBool("spNhl", cfgSportNHL);
   prefs.putString("altNhlL", cfgAltNHL);
+  prefs.putString("remixNhl", cfgRemixNHL);
   prefs.putBool("wideNhl", cfgWideNHL);
   prefs.putBool("goalAnim", cfgGoalAnimNHL);
   prefs.putBool("tdAnim", cfgGoalAnimNFL);

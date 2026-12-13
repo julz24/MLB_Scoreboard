@@ -155,6 +155,21 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 .altT canvas{width:40px;height:40px;image-rendering:pixelated;background:#000;border-radius:8px;opacity:.35}
 .altT.on{border-color:var(--pri);color:var(--pri)}
 .altT.on canvas{opacity:1}
+.lgRow{cursor:pointer}
+dialog#lgDlg{background:var(--card);color:var(--txt);border:1px solid var(--line);border-radius:24px;padding:0;
+  width:min(520px,calc(100vw - 24px));box-sizing:border-box}
+dialog#lgDlg::backdrop{background:rgba(0,0,0,.6)}
+#lgDlg h3{margin:0;padding:18px 20px 10px;font-size:20px;font-weight:500}
+.lgB{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px 12px}
+.lgB .pill{padding:10px 18px;font-size:14px}
+.lgR{display:flex;align-items:center;gap:8px;padding:6px 8px 6px 12px;border-radius:14px;font-size:15px}
+.lgR>span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lgO{display:flex;flex-direction:column;align-items:center;gap:3px;width:78px;padding:6px 2px;border-radius:12px;cursor:pointer;
+  border:2px solid transparent;background:none;color:var(--mut);font:inherit;font-size:12px}
+.lgO canvas{width:36px;height:36px;image-rendering:pixelated}
+.lgO.on{border-color:var(--pri);background:var(--tonal);color:var(--txt);font-weight:500}
+.lgF{display:flex;justify-content:flex-end;padding:10px 16px 16px}
+.p-pri{background:var(--pri);color:#0d2033}
 .hdT{flex:1;min-width:0}
 #hdLg{width:48px;height:48px;border-radius:12px;margin-right:8px}
 #hdr b{color:var(--pri)}#hdr i{font-style:normal;font-weight:300}
@@ -196,7 +211,7 @@ dialog#pkDlg::backdrop{background:rgba(0,0,0,.6)}
 .pko:active{background:var(--act)}
 .pko.on{background:var(--tonal);color:var(--pri);font-weight:500}
 .pko canvas{width:34px;height:34px;border-radius:8px}
-.gr canvas,.altT canvas,.upR canvas,.pk canvas,.pko canvas{background:none!important;border-radius:0;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
+.gr canvas,.altT canvas,.lgO canvas,.upR canvas,.pk canvas,.pko canvas{background:none!important;border-radius:0;filter:drop-shadow(1px 0 0 #fff) drop-shadow(-1px 0 0 #fff) drop-shadow(0 1px 0 #fff) drop-shadow(0 -1px 0 #fff)}
 #nav,#navB,#navS{display:none}
 .thR{flex-direction:column;align-items:flex-start;gap:8px}.thR .altB{flex-wrap:wrap}
 .swa{display:flex;flex-wrap:wrap;gap:4px}.swa button,.swa label{all:unset;cursor:pointer;width:42px;height:42px;border-radius:50%;display:grid;place-items:center;border:2px solid transparent;position:relative}
@@ -324,10 +339,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_wcNhl">Classement meilleur 2e</label>
     <label class="sw"><input type="checkbox" id="wcNhl" onchange="set('wcNhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
-  <div class="row altR"><div><div id="t_altLogoNhl">Logos alternatifs</div><div class="hint altH"></div></div>
-    <div class="altB"><button class="chip altA" onclick="altAll(0,1)">Tous</button><button class="chip altN" onclick="altAll(0,0)">Aucun</button></div>
+  <div class="row lgRow" onclick="lgOpen()"><div><div id="t_altLogoNhl">Logos</div><div class="hint" id="lgNhlN"></div></div>
+    <svg width="20" height="20" viewBox="0 0 24 24" style="flex:none;color:var(--mut)"><path fill="currentColor" d="M10 17l5-5-5-5z"/></svg>
   </div>
-  <div class="altG" id="altG0"></div>
   <div class="row"><label id="t_wideNhl">Chronomètre en direct</label>
     <label class="sw"><input type="checkbox" id="wideNhl" onchange="set('wideNhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -681,6 +695,8 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <pre id="logsBox"></pre>
 </div>
 <dialog id="pkDlg"><h3 id="pkTitle"></h3><div class="pkl" id="pkList"></div></dialog>
+<dialog id="lgDlg"><h3 id="lgTitle"></h3><div class="lgB" id="lgBtns"></div><div class="pkl" id="lgList"></div>
+  <div class="lgF"><button class="pill p-pri" id="lgClose" onclick="lgDlg.close()"></button></div></dialog>
 <dialog id="fwDlg">
   <h3 id="fwDlgTitle"></h3>
   <pre id="fwNotes"></pre>
@@ -814,7 +830,7 @@ const TR={
   t_cfAcc:["ACC","ACC"],t_cfB12:["Big 12","Big 12"],t_cfB10:["Big Ten","Big Ten"],t_cfSec:["SEC","SEC"],t_cfP12:["Pac-12","Pac-12"],t_cfHors:["Hors conférence","Other conferences"],
   t_favNc0:["Équipe favorite","Favorite team"],t_favNc1:["Équipe favorite","Favorite team"],t_favNc2:["Équipe favorite","Favorite team"],t_favNc3:["Équipe favorite","Favorite team"],t_favNc4:["Équipe favorite","Favorite team"],t_favNc6:["Équipe favorite","Favorite team"],
   t_liveNcaa:["Matchs en direct seulement","Live games only"],
-  t_altLogoNhl:["Logos alternatifs","Alternate logos"],
+  t_altLogoNhl:["Logos","Logos"],
   t_speed:["Vitesse de rotation","Rotation speed"], t_dmode:["Affichage des matchs","Game display"], dmR:["Rotation","Rotation"], dmS:["Défilement","Scrolling"],
   t_sspd:["Vitesse du défilement","Scrolling speed"], t_tvd:["Délai télé","TV delay"],
   t_tvdH:["Retarde pointages, chrono et animation de but pour suivre la télé.","Delays scores, clock and goal animation to match TV."], t_wxm:["Prévisions sans sports","Forecast without sports"],
@@ -842,6 +858,9 @@ const TR={
 const TRX={
   altHint:["Touche un logo : allumé, il remplace le logo normal au tableau.","Tap a logo: when lit, it replaces the regular logo on the board."],
   altAll:["Tous","All"], altNone:["Aucun","None"],
+  lgTitle:["Logos · LNH","Logos · NHL"], lgAll:["Tout alternatif","All alternate"], lgRmxAll:["Tout Hometown remix","All Hometown remix"],
+  lgNone:["Tout régulier","All regular"], lgReg:["Régulier","Regular"], lgAlt:["Alternatif","Alternate"], lgRmx:["Remix","Remix"],
+  lgN:["{n} équipe(s) changée(s)","{n} team(s) changed"], lgClose:["Fermer","Close"],
   homeFw:["Version","Version"],
   gmTap:["Touchez un match pour l'afficher au panneau 1","Tap a game to show it on panel 1"],
   gmSent:["Au panneau 1","On panel 1"],
@@ -1545,17 +1564,19 @@ function gmApplyLang(){
 }
 const PK={favNhl:0,fav:1,favNfl:2,favNba:3,favNc0:4,favNc1:4,favNc2:4,favNc3:4,favNc4:4,favNc6:4,favPwhl:5,favCfl:6,favEpl:7,favAhl:8};
 let pkCur=null;
-const ALTK={0:'altNhl',6:'altCfl'};
+const ALTK={0:'altNhl',6:'altCfl',10:'remixNhl'};   // 10 = Hometown remix LNH
 let altLoc={}, altSig={};
 function altList(s){
   const l=altLoc[s]; if(l&&Date.now()<l.t) return l.v;
   return (lastState&&lastState[ALTK[s]])||',';
 }
 function altOn(s,ab){ return altList(s).includes(','+ab+','); }
-function lk(s,ab){ return s+'|'+ab+(s==0||s==6?'|'+(altOn(s,ab)?1:0):''); }    // cle du logo (LNH / CFL : + logo alternatif)
+function lk(s,ab){ return s+'|'+ab+(s==0?'|'+lgMode(ab):s==6?'|'+(altOn(s,ab)?1:0):''); }    // cle du logo (LNH : 0 reg / 1 alt / 2 remix ; CFL : + logo alternatif)
+function lgMode(ab){ return altOn(10,ab)&&altAv(10).includes(ab)?2:altOn(0,ab)&&altAv(0).includes(ab)?1:0; }
 function altAv(s){ return ((lastState&&lastState[ALTK[s]+'Av'])||'').split(',').filter(Boolean); }
 function altRender(){
-  for(const s of [0,6]){
+  lgRender();
+  for(const s of [6]){
     const g=document.getElementById('altG'+s); if(!g) continue;
     const r=g.previousElementSibling;
     for(const h of r.querySelectorAll('.altH')) h.textContent=TRX.altHint[lang];
@@ -1580,8 +1601,48 @@ function altTap(s,ab){
   altSave(s, altOn(s,ab) ? l.replace(','+ab+',',',') : l+ab+',');
 }
 function altAll(s,on){ altSave(s, on ? ','+altAv(s).map(a=>a+',').join('') : ','); }
-for(const s of [0,6]) document.getElementById('altG'+s).addEventListener('click',e=>{
+for(const s of [6]) document.getElementById('altG'+s).addEventListener('click',e=>{
   const b=e.target.closest('.altT'); if(b) altTap(s,b.dataset.a);
+});
+// Logos LNH : fenetre "Regulier / Alternatif / Remix" par equipe (le remix passe avant l'alternatif au tableau)
+let lgSig='';
+function lgTeams(){
+  const a=altAv(0), m=altAv(10);
+  return Object.entries(NHL_TEAMS).filter(([ab])=>a.includes(ab)||m.includes(ab)).sort((x,y)=>x[1].localeCompare(y[1]));
+}
+function lgRender(){
+  const n=lgTeams().filter(([ab])=>lgMode(ab)).length, h=document.getElementById('lgNhlN');
+  if(h) h.textContent=TRX.lgN[lang].replace('{n}',n);
+  if(!lgDlg.open) return;
+  const sig=lang+'/'+altList(0)+'/'+altList(10)+'/'+altAv(0)+'/'+altAv(10);
+  if(sig===lgSig) return;
+  lgSig=sig;
+  lgTitle.textContent=TRX.lgTitle[lang]; lgClose.textContent=TRX.lgClose[lang];
+  lgBtns.innerHTML=[[1,'lgAll'],[2,'lgRmxAll'],[0,'lgNone']].map(([m,k])=>'<button type="button" class="pill p-ton" data-all="'+m+'">'+TRX[k][lang]+'</button>').join('');
+  const a=altAv(0), rm=altAv(10), lab=[TRX.lgReg[lang],TRX.lgAlt[lang],TRX.lgRmx[lang]];
+  lgList.innerHTML=lgTeams().map(([ab,nm])=>{
+    const cur=lgMode(ab), ms=[0].concat(a.includes(ab)?[1]:[],rm.includes(ab)?[2]:[]);
+    return '<div class="lgR"><span>'+esc(nm)+'</span>'+ms.map(m=>'<button type="button" class="lgO'+(m===cur?' on':'')+'" data-a="'+ab+'" data-m="'+m+'">'+
+      '<canvas data-l="0|'+ab+'|'+m+'" width="1" height="1"></canvas>'+lab[m]+'</button>').join('')+'</div>';
+  }).join('');
+  for(const c of lgList.querySelectorAll('canvas')) gmPaint(c);
+}
+function lgSave(alt,rmx){   // listes completes ; une equipe est dans une seule des deux
+  altSave(0, ','+alt.map(x=>x+',').join('')); altSave(10, ','+rmx.map(x=>x+',').join(''));
+}
+function lgPick(ab,m){
+  const t=lgTeams().map(x=>x[0]), alt=t.filter(x=>x!==ab&&lgMode(x)===1), rmx=t.filter(x=>x!==ab&&lgMode(x)===2);
+  if(m===1) alt.push(ab); if(m===2) rmx.push(ab);
+  lgSave(alt,rmx);
+}
+function lgOpen(){ document.body.appendChild(lgDlg); lgSig=''; lgDlg.showModal(); lgRender(); }
+lgDlg.addEventListener('click',e=>{
+  if(e.target===lgDlg) return lgDlg.close();
+  const o=e.target.closest('.lgO'); if(o) return lgPick(o.dataset.a,+o.dataset.m);
+  const b=e.target.closest('[data-all]'); if(!b) return;
+  const m=+b.dataset.all;
+  const rm=altAv(10);   // Tout remix : les equipes sans remix gardent leur alternatif (comme le Pi)
+  lgSave(m===1?altAv(0):m===2?altAv(0).filter(x=>lgMode(x)===1&&!rm.includes(x)):[], m===2?rm:[]);
 });
 function pkNone(v){ return v===''||v==='0'; }
 function esc(t){ return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;'); }

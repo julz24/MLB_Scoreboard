@@ -927,8 +927,12 @@ bool drawStandingsSport(int px, int sport) {
 // ====================== NHL : BLIT LOGO (28x28) ======================
 // Choisit le logo a afficher pour une equipe NHL : l'alternatif si cette
 // equipe est cochee (choix equipe par equipe, cfgAltNHL) ET qu'elle en a un,
-// sinon le logo normal.
+// sinon le logo normal. Le Hometown remix (cfgRemixNHL) passe avant l'alternatif.
 const uint16_t* nhlLogoForDisplay(const char* abbr) {
+  if (altListHas(cfgRemixNHL, abbr)) {
+    const uint16_t* rm = nhlRemixLogoByAbbrev(abbr);
+    if (rm) return rm;
+  }
   if (altListHas(cfgAltNHL, abbr)) {
     const uint16_t* alt = nhlAltLogoByAbbrev(abbr);
     if (alt) return alt;
@@ -1068,10 +1072,8 @@ void drawLogoNHLArea(int xo, int yo, const uint16_t* src, int srcSize, int dstSi
 }
 
 void drawNhlTeam20(int x, const char* abbr) {
-  if (altListHas(cfgAltNHL, abbr)) {
-    const uint16_t* alt = nhlAltLogoByAbbrev(abbr);
-    if (alt) { drawLogoNHLArea(x, NFL_LOGO_Y, alt, NHL_LOGO_W, NFL_LOGO_W); return; }
-  }
+  const uint16_t* lg = nhlLogoForDisplay(abbr);   // remix / alternatif : seulement en 28x28, reduit a 20
+  if (lg != nhlLogoByAbbrev(abbr)) { drawLogoNHLArea(x, NFL_LOGO_Y, lg, NHL_LOGO_W, NFL_LOGO_W); return; }
   const uint16_t* n20 = nhlLogo20ByAbbrev(abbr);
   if (n20) drawLogoNHLScaled(x, NFL_LOGO_Y, n20, NHL_LOGO20_W, NFL_LOGO_W);   // identite (20->20), pas de perte
   else     drawLogoNHLScaled(x, NFL_LOGO_Y, nhlLogoByAbbrev(abbr), NHL_LOGO_W, NFL_LOGO_W);  // repli si jamais absent
