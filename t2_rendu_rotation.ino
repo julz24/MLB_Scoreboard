@@ -113,7 +113,12 @@ static void drawNewPrimary(int k, int px) {
   bool stand = (k == 3 && cfgShowStandNBA && standValidNBA) || (k == 4 && cfgShowStandNCAA && rankValidNCAA) ||
                (k == 6 && cfgShowStandCFL && standValidCFL) || (k == 7 && cfgShowStandEPL && standValidEPL) ||
                (k == 5 && cfgShowStandPWHL && standValidPWHL) || (k == 8 && cfgShowStandAHL && standValidAHL);
-  if (pinned == 0 && favLaterNow(k, n > 0 || stand)) { drawFavLater(k, px); return; }
+  if (k == 4 && pinned > 0) {                                // 9.2.0 : favoris du jour puis prochain match de chaque autre favori
+    int LL[7], nl = ncaaLaterList(LL), c = combinedStandRot % (pinned + nl);
+    if (c >= pinned) drawFavLater(4, px, LL[c - pinned]); else drawNewGame(4, px, L[c]);
+    return;
+  }
+  if (pinned == 0 && favLaterNow(k, n > 0 || stand)) { drawFavLater(k, px, -1); return; }
   if (n > 0) {
     int rb = sportRotBase(k);
     drawNewGame(k, px, L[newPrimaryPos(rb, n, pinned)]);
@@ -192,7 +197,7 @@ static bool favLaterPrimary(int k) {
   return false;
 }
 static void drawSportPrimary(int k, int px, bool wide) {
-  if (k <= 2 && favLaterPrimary(k)) { drawFavLater(k, px); return; }
+  if (k <= 2 && favLaterPrimary(k)) { drawFavLater(k, px, -1); return; }
   if (k == 0) {                                               // NHL
     GameNHL* gNhl = nullptr;
     if (favIdxNHL >= 0) gNhl = &gamesNHL[favIdxNHL];
@@ -366,7 +371,7 @@ static void scrollDraw(const ScrollItem& it, int px) {
     else if (it.k == 2) drawPanelNFL(px, gamesNFL[it.idx]);
     else                drawNewGame(it.k, px, it.idx);
   } else if (it.kind == 4) drawLeagueTile(it.k, px);
-  else if (it.kind == 1) drawFavLater(it.k, px);
+  else if (it.kind == 1) drawFavLater(it.k, px, it.idx);
   else if (it.kind == 2)   drawStandSlot(px, it.idx);
   else                     drawWeatherClock(px);
 }
@@ -396,7 +401,8 @@ static void scrollFill(const int* PX, const int* fs, int nf, int s, const int* p
       int L[48], p = 0, m = sportGameList(k, L, p);
       for (int i = fixed[k] ? p : 0; i < m; i++) add(0, k, L[i]);
     }
-    if (!pinned && !favToday(k) && favLaterOn(k)) add(1, k, 0);
+    if (k == 4) { int LL[7], nl = ncaaLaterList(LL); if (!pinned) for (int f = 0; f < nl; f++) add(1, 4, LL[f]); }   // 9.2.0 : chaque favori NCAA
+    else if (!pinned && !favToday(k) && favLaterOn(k)) add(1, k, -1);
     // 8.2.2 : le classement de la ligue suit ses matchs. Course LNH (meilleur 2e) : les 2 divisions puis
     // la WC de leur conference, une seule fois chacune (Atl, Metro, Est WC, Cent, Pac, Ouest WC).
     int st0, stN;
@@ -565,6 +571,7 @@ bool render() {
   wxPanelCount = 0;   // reconstruit a chaque render() : quels panneaux montrent la meteo
   nhlClockPx = -1; nhlClockIdx = -1;   // reconstruit aussi : ou est le chrono NHL live
 
+  applyFavOnly();
   if (anySportOn() && !wxOverride()) {
     renderUnified();
   } else {
@@ -599,6 +606,30 @@ bool getSportDay(struct tm& t) {
   return true;
 }
 // ====================== ROTATION ======================
+// 9.2.0 : "equipe favorite seulement" de la ligue k (seulement si un favori y est choisi : sinon la ligue resterait vide).
+bool favOnlyOn(int k) {
+  if (k < 0 || k >= NSPORT || !((cfgFavOnly >> k) & 1)) return false;
+  switch (k) {
+    case 0: return cfgFavTeamNHL[0] != 0;  case 1: return cfgFavTeam != 0;        case 2: return cfgFavTeamNFL[0] != 0;
+    case 3: return cfgFavTeamNBA[0] != 0;  case 5: return cfgFavTeamPWHL[0] != 0; case 6: return cfgFavTeamCFL[0] != 0;
+    case 7: return cfgFavTeamEPL[0] != 0;  case 8: return cfgFavTeamAHL[0] != 0;
+    case 4: for (int f = 0; f < 7; f++) if (ncaaFavActive(f)) return true; return false;
+  }
+  return false;
+}
+// Classement effectif = choix de l'usager, cache pour une ligue en "favori seulement" (rappele a chaque render : le favori peut changer).
+void applyFavOnly() {
+  for (int k = 0; k < NSPORT; k++) {
+    bool v = standUser[k] && !favOnlyOn(k);
+    if (*STAND_CFG[k] != v) { *STAND_CFG[k] = v; dirty = true; }
+  }
+}
+void rebuildAllRot() {
+  applyFavOnly();
+  buildRotation(); buildRotationNHL(); buildRotationNFL(); buildRotationNBA(); buildRotationNCAA();
+  buildRotationPWHL(); buildRotationCFL(); buildRotationEPL(); buildRotationAHL();
+  dirty = true;
+}
 void buildRotation() {
   favIdx = -1;
   rotCount = 0;
@@ -606,6 +637,7 @@ void buildRotation() {
   for (int i = 0; i < gameCount; i++) {
     bool isFav = !noFav && (games[i].awayId == cfgFavTeam || games[i].homeId == cfgFavTeam);
     if (isFav && favIdx < 0) { favIdx = i; continue; }
+    if (favOnlyOn(1) && !isFav) continue;                     // 9.2.0 : favori seulement (programme double compris)
     if (cfgLiveOnlyMLB && games[i].state != 1) continue;
     rotList[rotCount++] = i;
   }
@@ -617,30 +649,30 @@ void buildRotation() {
 // ====================== ROTATION NFL / NHL / NBA / PWHL / CFL / EPL ======================
 // Meme logique pour les 6 sports identifies par abreviation : buildRotAbbr() (sport_util.h).
 void buildRotationNFL() {
-  buildRotAbbr(gamesNFL, gameCountNFL, cfgFavTeamNFL, cfgLiveOnlyNFL, favIdxNFL, rotListNFL, rotCountNFL, rotBaseNFL);
+  buildRotAbbr(gamesNFL, gameCountNFL, cfgFavTeamNFL, cfgLiveOnlyNFL, favOnlyOn(2), favIdxNFL, rotListNFL, rotCountNFL, rotBaseNFL);
   dirty = true;
 }
 void buildRotationNHL() {
-  buildRotAbbr(gamesNHL, gameCountNHL, cfgFavTeamNHL, cfgLiveOnlyNHL, favIdxNHL, rotListNHL, rotCountNHL, rotBaseNHL);
+  buildRotAbbr(gamesNHL, gameCountNHL, cfgFavTeamNHL, cfgLiveOnlyNHL, favOnlyOn(0), favIdxNHL, rotListNHL, rotCountNHL, rotBaseNHL);
   dirty = true;
 }
 void buildRotationNBA() {
-  buildRotAbbr(gamesNBA, gameCountNBA, cfgFavTeamNBA, cfgLiveOnlyNBA, favIdxNBA, rotListNBA, rotCountNBA, rotBaseNBA);
+  buildRotAbbr(gamesNBA, gameCountNBA, cfgFavTeamNBA, cfgLiveOnlyNBA, favOnlyOn(3), favIdxNBA, rotListNBA, rotCountNBA, rotBaseNBA);
   dirty = true;
 }
 void buildRotationPWHL() {
-  buildRotAbbr(gamesPWHL, gameCountPWHL, cfgFavTeamPWHL, cfgLiveOnlyPWHL, favIdxPWHL, rotListPWHL, rotCountPWHL, rotBasePWHL);
+  buildRotAbbr(gamesPWHL, gameCountPWHL, cfgFavTeamPWHL, cfgLiveOnlyPWHL, favOnlyOn(5), favIdxPWHL, rotListPWHL, rotCountPWHL, rotBasePWHL);
   dirty = true;
 }
 void buildRotationAHL() {
-  buildRotAbbr(gamesAHL, gameCountAHL, cfgFavTeamAHL, cfgLiveOnlyAHL, favIdxAHL, rotListAHL, rotCountAHL, rotBaseAHL);
+  buildRotAbbr(gamesAHL, gameCountAHL, cfgFavTeamAHL, cfgLiveOnlyAHL, favOnlyOn(8), favIdxAHL, rotListAHL, rotCountAHL, rotBaseAHL);
 }
 void buildRotationCFL() {
-  buildRotAbbr(gamesCFL, gameCountCFL, cfgFavTeamCFL, cfgLiveOnlyCFL, favIdxCFL, rotListCFL, rotCountCFL, rotBaseCFL);
+  buildRotAbbr(gamesCFL, gameCountCFL, cfgFavTeamCFL, cfgLiveOnlyCFL, favOnlyOn(6), favIdxCFL, rotListCFL, rotCountCFL, rotBaseCFL);
   dirty = true;
 }
 void buildRotationEPL() {
-  buildRotAbbr(gamesEPL, gameCountEPL, cfgFavTeamEPL, cfgLiveOnlyEPL, favIdxEPL, rotListEPL, rotCountEPL, rotBaseEPL);
+  buildRotAbbr(gamesEPL, gameCountEPL, cfgFavTeamEPL, cfgLiveOnlyEPL, favOnlyOn(7), favIdxEPL, rotListEPL, rotCountEPL, rotBaseEPL);
   dirty = true;
 }
 
@@ -664,6 +696,7 @@ void buildRotationNCAA() {
   }
   for (int i = 0; i < gameCountNCAA; i++) {
     if (isFavGame[i]) continue;                       // deja montre via le favori
+    if (favOnlyOn(4)) continue;                               // 9.2.0 : favoris seulement
     if (cfgLiveOnlyNCAA && gamesNCAA[i].state != 1) continue;
     rotListNCAA[rotCountNCAA++] = i;
   }

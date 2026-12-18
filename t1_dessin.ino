@@ -1939,9 +1939,11 @@ static void flText(int px, const char* s, int y, uint16_t col) {
   dma->print(t);
   dma->setFont(nullptr);
 }
-void drawFavLater(int k, int px) {
+// slot (NCAA) : favori a montrer ; -1 = les favoris a tour de role (une tuile par etape ou elle s'affiche).
+void drawFavLater(int k, int px, int slot) {
   NextFav nf = nextFav[k];
-  if (k == 4) {                                              // NCAA : les favoris a tour de role (une tuile par etape ou elle s'affiche)
+  if (k == 4 && slot >= 0 && slot < 7) nf = nextNcaa[slot];
+  else if (k == 4) {
     int L[7], n = ncaaLaterList(L);
     if (n) nf = nextNcaa[L[(combinedStandRot / 2) % n]];
   }

@@ -196,6 +196,8 @@ dialog#lgDlg::backdrop{background:rgba(0,0,0,.6)}
 .upR canvas{width:24px;height:24px;image-rendering:pixelated;background:#000;border-radius:6px}
 .upR span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .upR span:last-child{color:var(--mut);font-size:13px}
+.upR.upC{grid-template-columns:24px 1fr 24px 1fr auto auto}
+.upR .cf,.upR.upC span:nth-last-child(2){color:var(--mut);font-size:13px}
 .pk{width:58%;display:flex;align-items:center;gap:10px;font-size:15px;border-radius:12px;border:1px solid var(--line);
   padding:6px 10px;background:var(--field);color:var(--txt);cursor:pointer;text-align:left;min-height:44px}
 .pk canvas,.pko canvas{image-rendering:pixelated;background:#000;flex:none}
@@ -351,6 +353,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_liveNhl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveNhl" onchange="set('liveNhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_fo0">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo0" onchange="foSet(0,this.checked)"><span class="sl"></span></label>
+  </div>
   <div class="row"><label id="t_goalAnim">Animation de but (favori)</label>
     <span class="ra"><button class="pill p-ton" id="t_testNhl" onclick="set('testGoal',0)">Tester</button>
     <label class="sw"><input type="checkbox" id="goalAnim" onchange="set('goalAnim',this.checked?1:0)"><span class="sl"></span></label></span>
@@ -383,6 +388,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_liveMlb">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveMlb" onchange="set('liveMlb',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_fo1">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo1" onchange="foSet(1,this.checked)"><span class="sl"></span></label>
+  </div>
   <div class="row"><label id="t_standMlb">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStMlb" onchange="set('showStMlb',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -403,6 +411,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   </div>
   <div class="row"><label id="t_liveNfl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveNfl" onchange="set('liveNfl',this.checked?1:0)"><span class="sl"></span></label>
+  </div>
+  <div class="row"><label id="t_fo2">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo2" onchange="foSet(2,this.checked)"><span class="sl"></span></label>
   </div>
   <div class="row"><label id="t_standNfl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStNfl" onchange="set('showStNfl',this.checked?1:0)"><span class="sl"></span></label>
@@ -429,6 +440,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_liveNba">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveNba" onchange="set('liveNba',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_fo3">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo3" onchange="foSet(3,this.checked)"><span class="sl"></span></label>
+  </div>
   <div class="row"><label id="t_showStNba">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStNba" onchange="set('showStNba',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -446,6 +460,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   </div>
   <div class="row"><label id="t_liveNcaa">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveNcaa" onchange="set('liveNcaa',this.checked?1:0)"><span class="sl"></span></label>
+  </div>
+  <div class="row"><label id="t_fo4">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo4" onchange="foSet(4,this.checked)"><span class="sl"></span></label>
   </div>
   <div class="row" style="margin-top:10px"><label id="t_cfAcc" style="font-weight:600">ACC</label>
     <label class="sw"><input type="checkbox" id="cfAcc" onchange="set('cfAcc',this.checked?1:0)"><span class="sl"></span></label>
@@ -508,6 +525,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_livePwhl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="livePwhl" onchange="set('livePwhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_fo5">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo5" onchange="foSet(5,this.checked)"><span class="sl"></span></label>
+  </div>
   <div class="row"><label id="t_showStPwhl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStPwhl" onchange="set('showStPwhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -533,6 +553,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_liveCfl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveCfl" onchange="set('liveCfl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
+  <div class="row"><label id="t_fo6">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo6" onchange="foSet(6,this.checked)"><span class="sl"></span></label>
+  </div>
   <div class="row"><label id="t_showStCfl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStCfl" onchange="set('showStCfl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
@@ -553,6 +576,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   </div>
   <div class="row"><label id="t_liveEpl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveEpl" onchange="set('liveEpl',this.checked?1:0)"><span class="sl"></span></label>
+  </div>
+  <div class="row"><label id="t_fo7">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo7" onchange="foSet(7,this.checked)"><span class="sl"></span></label>
   </div>
   <div class="row"><label id="t_showStEpl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStEpl" onchange="set('showStEpl',this.checked?1:0)"><span class="sl"></span></label>
@@ -575,6 +601,9 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   </div>
   <div class="row"><label id="t_liveAhl">Matchs en direct seulement</label>
     <label class="sw"><input type="checkbox" id="liveAhl" onchange="set('liveAhl',this.checked?1:0)"><span class="sl"></span></label>
+  </div>
+  <div class="row"><label id="t_fo8">Équipe favorite seulement</label>
+    <label class="sw"><input type="checkbox" id="fo8" onchange="foSet(8,this.checked)"><span class="sl"></span></label>
   </div>
   <div class="row"><label id="t_showStAhl">Afficher classement</label>
     <label class="sw"><input type="checkbox" id="showStAhl" onchange="set('showStAhl',this.checked?1:0)"><span class="sl"></span></label>
@@ -830,6 +859,15 @@ const TR={
   t_cfAcc:["ACC","ACC"],t_cfB12:["Big 12","Big 12"],t_cfB10:["Big Ten","Big Ten"],t_cfSec:["SEC","SEC"],t_cfP12:["Pac-12","Pac-12"],t_cfHors:["Hors conférence","Other conferences"],
   t_favNc0:["Équipe favorite","Favorite team"],t_favNc1:["Équipe favorite","Favorite team"],t_favNc2:["Équipe favorite","Favorite team"],t_favNc3:["Équipe favorite","Favorite team"],t_favNc4:["Équipe favorite","Favorite team"],t_favNc6:["Équipe favorite","Favorite team"],
   t_liveNcaa:["Matchs en direct seulement","Live games only"],
+  t_fo0:["Équipe favorite seulement","Favorite team only"],
+  t_fo1:["Équipe favorite seulement","Favorite team only"],
+  t_fo2:["Équipe favorite seulement","Favorite team only"],
+  t_fo3:["Équipe favorite seulement","Favorite team only"],
+  t_fo4:["Équipe favorite seulement","Favorite team only"],
+  t_fo5:["Équipe favorite seulement","Favorite team only"],
+  t_fo6:["Équipe favorite seulement","Favorite team only"],
+  t_fo7:["Équipe favorite seulement","Favorite team only"],
+  t_fo8:["Équipe favorite seulement","Favorite team only"],
   t_altLogoNhl:["Logos","Logos"],
   t_speed:["Vitesse de rotation","Rotation speed"], t_dmode:["Affichage des matchs","Game display"], dmR:["Rotation","Rotation"], dmS:["Défilement","Scrolling"],
   t_sspd:["Vitesse du défilement","Scrolling speed"], t_tvd:["Délai télé","TV delay"],
@@ -1030,6 +1068,8 @@ function applyCol(keep){
 setSk(+localStorage.sk||0); setLy(+localStorage.ly||0); setTh(+localStorage.th||0);
 
 function tvdTxt(v){ v=+v; return v?v+' s':(lang==0?'Aucun':'None'); }
+let foMask=0;
+function foSet(k,on){ foMask=on?(foMask|1<<k):(foMask&~(1<<k)); set('favOnly',foMask); }
 function set(k,v){fetch('/api/set?'+k+'='+encodeURIComponent(v)+'&_='+Date.now(),{cache:'no-store'})}   // encode : TA&M arrivait coupe en "TA"
 
 const SCH_DAYS=[['D','S'],['L','M'],['M','T'],['M','W'],['J','T'],['V','F'],['S','S']];
@@ -1187,7 +1227,7 @@ function load(){fetch('/api/state').then(r=>r.json()).then(s=>{
   if(typeof s.wildcard!=='undefined') wildcard.checked=s.wildcard;
   if(typeof s.wcNhl!=='undefined') wcNhl.checked=s.wcNhl;
   spMlb.checked=s.spMlb;spNhl.checked=s.spNhl;
-  spNfl.checked=s.spNfl;liveNfl.checked=s.liveNfl;liveNhl.checked=s.liveNhl;wideNhl.checked=!!s.wideNhl;if(typeof s.goalAnim!=='undefined'){goalAnim.checked=s.goalAnim;tdAnim.checked=s.tdAnim;}if(typeof s.winAnim!=='undefined')winAnim.checked=s.winAnim;liveMlb.checked=s.liveMlb;
+  spNfl.checked=s.spNfl;liveNfl.checked=s.liveNfl;liveNhl.checked=s.liveNhl;wideNhl.checked=!!s.wideNhl;if(typeof s.goalAnim!=='undefined'){goalAnim.checked=s.goalAnim;tdAnim.checked=s.tdAnim;}if(typeof s.winAnim!=='undefined')winAnim.checked=s.winAnim;liveMlb.checked=s.liveMlb;if(typeof s.favOnly!=='undefined'){foMask=s.favOnly;for(let k=0;k<9;k++){const e=document.getElementById('fo'+k);if(e)e.checked=!!(foMask>>k&1);}}
   showStMlb.checked=s.showStMlb;showStNhl.checked=s.showStNhl;showStNfl.checked=s.showStNfl;
   if(typeof s.spPwhl!=='undefined'){ spPwhl.checked=s.spPwhl; livePwhl.checked=s.livePwhl; if(typeof s.showStPwhl!=='undefined') showStPwhl.checked=s.showStPwhl; }
   if(typeof s.spNba!=='undefined'){ spNba.checked=s.spNba; liveNba.checked=s.liveNba; showStNba.checked=s.showStNba; }
@@ -1505,6 +1545,8 @@ function upRender(){
     LG[u.s][lang]+'</b><span>'+d(upDate(u.d,u.n))+'</span></div>'+
     u.g.map(x=>{ const g=Object.assign({s:u.s},x);
       const c=w=>'<canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas><span>'+gmName(g,w)+'</span>';
+      const CN=['ACC','Big 12','Big Ten','SEC','Pac-12'], cn=i=>i>=0&&i<5?CN[i]:(lang==0?'Hors conf.':'Non-conf.');
+      if(g.c) return '<div class="upR upC">'+c(0)+c(1)+'<span>'+g.t+'</span><span class="cf">'+(g.c[0]==g.c[1]||(g.c[0]<0&&g.c[1]<0)?cn(g.c[0]):cn(g.c[0])+' / '+cn(g.c[1]))+'</span></div>';
       return '<div class="upR">'+c(0)+c(1)+'<span>'+g.t+'</span></div>';
     }).join('')).join('')+'</div>':'';
   for(const c of upBox.querySelectorAll('canvas')) gmPaint(c);

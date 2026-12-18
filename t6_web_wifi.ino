@@ -161,9 +161,9 @@ void handleState() {
   j += ",\"wxol\":" + String(wxOvrOn && !wxOvrForever ? (long)(wxOvrUntil - millis()) / 1000 : 0);
   j += ",\"wildcard\":" + String(cfgWildCard ? "true" : "false");
   j += ",\"wcNhl\":" + String(cfgWildCardNHL ? "true" : "false");
-  j += ",\"showStMlb\":" + String(cfgShowStandMLB ? "true" : "false");
-  j += ",\"showStNhl\":" + String(cfgShowStandNHL ? "true" : "false");
-  j += ",\"showStNfl\":" + String(cfgShowStandNFL ? "true" : "false");
+  j += ",\"showStMlb\":" + String(standUser[1] ? "true" : "false");
+  j += ",\"showStNhl\":" + String(standUser[0] ? "true" : "false");
+  j += ",\"showStNfl\":" + String(standUser[2] ? "true" : "false");
   j += ",\"spNfl\":" + String(cfgSportNFL ? "true" : "false");
   j += ",\"liveNfl\":" + String(cfgLiveOnlyNFL ? "true" : "false");
   j += ",\"favNfl\":\"" + String(cfgFavTeamNFL) + "\"";
@@ -211,17 +211,17 @@ void handleState() {
   j += ",\"spPwhl\":" + String(cfgSportPWHL ? "true" : "false");
   j += ",\"favPwhl\":\"" + String(cfgFavTeamPWHL) + "\"";
   j += ",\"livePwhl\":" + String(cfgLiveOnlyPWHL ? "true" : "false");
-  j += ",\"showStPwhl\":" + String(cfgShowStandPWHL ? "true" : "false");
+  j += ",\"showStPwhl\":" + String(standUser[5] ? "true" : "false");
   j += ",\"gamesPwhl\":" + String(gameCountPWHL);
   j += ",\"spNba\":" + String(cfgSportNBA ? "true" : "false");
   j += ",\"favNba\":\"" + String(cfgFavTeamNBA) + "\"";
   j += ",\"liveNba\":" + String(cfgLiveOnlyNBA ? "true" : "false");
-  j += ",\"showStNba\":" + String(cfgShowStandNBA ? "true" : "false");
+  j += ",\"showStNba\":" + String(standUser[3] ? "true" : "false");
   j += ",\"gamesNba\":" + String(gameCountNBA);
   j += ",\"spCfl\":" + String(cfgSportCFL ? "true" : "false");
   j += ",\"favCfl\":\"" + String(cfgFavTeamCFL) + "\"";
   j += ",\"liveCfl\":" + String(cfgLiveOnlyCFL ? "true" : "false");
-  j += ",\"showStCfl\":" + String(cfgShowStandCFL ? "true" : "false");
+  j += ",\"showStCfl\":" + String(standUser[6] ? "true" : "false");
   j += ",\"altCfl\":\"" + String(cfgAltCFL) + "\"";
   j += ",\"altCflAv\":\"";
   { bool first = true; for (int i = 0; i < (int)CFL_LOGO_COUNT; i++) if (CFL_LOGOS[i].alt != CFL_LOGOS[i].data) { if (!first) j += ","; first = false; j += CFL_LOGOS[i].abbr; } }
@@ -230,17 +230,18 @@ void handleState() {
   j += ",\"spEpl\":" + String(cfgSportEPL ? "true" : "false");
   j += ",\"favEpl\":\"" + String(cfgFavTeamEPL) + "\"";
   j += ",\"liveEpl\":" + String(cfgLiveOnlyEPL ? "true" : "false");
-  j += ",\"showStEpl\":" + String(cfgShowStandEPL ? "true" : "false");
+  j += ",\"showStEpl\":" + String(standUser[7] ? "true" : "false");
   j += ",\"gamesEpl\":" + String(gameCountEPL);
   j += ",\"spAhl\":" + String(cfgSportAHL ? "true" : "false");
   j += ",\"favAhl\":\"" + String(cfgFavTeamAHL) + "\"";
   j += ",\"liveAhl\":" + String(cfgLiveOnlyAHL ? "true" : "false");
-  j += ",\"showStAhl\":" + String(cfgShowStandAHL ? "true" : "false");
+  j += ",\"showStAhl\":" + String(standUser[8] ? "true" : "false");
   j += ",\"gamesAhl\":" + String(gameCountAHL);
   j += ",\"spNcaa\":" + String(cfgSportNCAA ? "true" : "false");
   for (int k = 0; k < 7; k++) j += ",\"favNc" + String(k) + "\":\"" + String(cfgFavNCAA[k]) + "\"";
   j += ",\"liveNcaa\":" + String(cfgLiveOnlyNCAA ? "true" : "false");
-  j += ",\"showStNcaa\":" + String(cfgShowStandNCAA ? "true" : "false");
+  j += ",\"favOnly\":" + String(cfgFavOnly);
+  j += ",\"showStNcaa\":" + String(standUser[4] ? "true" : "false");
   j += ",\"cfAcc\":" + String(cfgNcaaConf[0] ? "true" : "false");
   j += ",\"cfB12\":" + String(cfgNcaaConf[1] ? "true" : "false");
   j += ",\"cfB10\":" + String(cfgNcaaConf[2] ? "true" : "false");
@@ -346,6 +347,7 @@ void handleGames() {
       snprintf(b, sizeof(b), "%s{\"a\":\"%s\",\"h\":\"%s\",\"t\":\"%02d:%02d\"", i ? "," : "", a, h, lt.tm_hour, lt.tm_min);
       j += b;
       if (k == 1) j += ",\"ka\":\"" + String(d.g[i].a) + "\",\"kh\":\"" + String(d.g[i].h) + "\"";
+      if (k == 4) j += ",\"c\":[" + String(ncaaTeamConf(a)) + "," + String(ncaaTeamConf(h)) + "]";   // 9.2.0 : conferences (-1 = hors Power 5)
       j += "}";
     }
     j += "]}";
@@ -479,9 +481,9 @@ void handleSet() {
                                  wxOvrOn = v > 0; wxOvrForever = v == 2; wxOvrUntil = millis() + cfgWxOvrMin * 60000UL; dirty = true; }
   if (server.hasArg("wildcard")) { cfgWildCard = server.arg("wildcard").toInt() == 1; dirty = true; }
   if (server.hasArg("wcNhl")) { cfgWildCardNHL = server.arg("wcNhl").toInt() == 1; dirty = true; }
-  if (server.hasArg("showStMlb")) { cfgShowStandMLB = server.arg("showStMlb").toInt() == 1; dirty = true; }
-  if (server.hasArg("showStNhl")) { cfgShowStandNHL = server.arg("showStNhl").toInt() == 1; dirty = true; }
-  if (server.hasArg("showStNfl")) { cfgShowStandNFL = server.arg("showStNfl").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStMlb")) { standUser[1] = server.arg("showStMlb").toInt() == 1; applyFavOnly(); dirty = true; }
+  if (server.hasArg("showStNhl")) { standUser[0] = server.arg("showStNhl").toInt() == 1; applyFavOnly(); dirty = true; }
+  if (server.hasArg("showStNfl")) { standUser[2] = server.arg("showStNfl").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("spNfl")) { cfgSportNFL = server.arg("spNfl").toInt() == 1; dirty = true; if (cfgSportNFL) { lastFetchNFL = millis() - FETCH_MS_SLOW - 1; lastStandNFL = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveNfl")) { cfgLiveOnlyNFL = server.arg("liveNfl").toInt() == 1; buildRotationNFL(); dirty = true; }
   if (server.hasArg("favNfl")) {
@@ -528,7 +530,7 @@ void handleSet() {
   }
   if (server.hasArg("rkCfp")) { cfgRankCFP = server.arg("rkCfp").toInt() == 1; logAdd(String("ClassementNCAA: toggle -> ") + (cfgRankCFP ? "cfp" : "ap")); if (cfgSportNCAA) rankForceNCAA = true; }   // retelecharge le classement
   if (server.hasArg("spPwhl")) { cfgSportPWHL = server.arg("spPwhl").toInt() == 1; dirty = true; if (cfgSportPWHL) { lastFetchPWHL = millis() - FETCH_MS_SLOW - 1; lastStandPWHL = millis() - STAND_MS - 1; } }
-  if (server.hasArg("showStPwhl")) { cfgShowStandPWHL = server.arg("showStPwhl").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStPwhl")) { standUser[5] = server.arg("showStPwhl").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("livePwhl")) { cfgLiveOnlyPWHL = server.arg("livePwhl").toInt() == 1; buildRotationPWHL(); }
   if (server.hasArg("favPwhl")) {
     String fw = server.arg("favPwhl");
@@ -537,7 +539,7 @@ void handleSet() {
     buildRotationPWHL();
   }
   if (server.hasArg("spAhl")) { cfgSportAHL = server.arg("spAhl").toInt() == 1; dirty = true; if (cfgSportAHL) { lastFetchAHL = millis() - FETCH_MS_SLOW - 1; lastStandAHL = millis() - STAND_MS - 1; } }
-  if (server.hasArg("showStAhl")) { cfgShowStandAHL = server.arg("showStAhl").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStAhl")) { standUser[8] = server.arg("showStAhl").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("liveAhl")) { cfgLiveOnlyAHL = server.arg("liveAhl").toInt() == 1; buildRotationAHL(); }
   if (server.hasArg("favAhl")) {
     String fa = server.arg("favAhl");
@@ -547,7 +549,7 @@ void handleSet() {
   }
   if (server.hasArg("spNba")) { cfgSportNBA = server.arg("spNba").toInt() == 1; dirty = true; if (cfgSportNBA) { lastFetchNBA = millis() - FETCH_MS_SLOW - 1; lastStandNBA = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveNba")) { cfgLiveOnlyNBA = server.arg("liveNba").toInt() == 1; buildRotationNBA(); }
-  if (server.hasArg("showStNba")) { cfgShowStandNBA = server.arg("showStNba").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStNba")) { standUser[3] = server.arg("showStNba").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("favNba")) {
     String fb = server.arg("favNba");
     fb.toUpperCase();
@@ -556,7 +558,7 @@ void handleSet() {
   }
   if (server.hasArg("spCfl")) { cfgSportCFL = server.arg("spCfl").toInt() == 1; dirty = true; if (cfgSportCFL) { lastFetchCFL = millis() - FETCH_MS_SLOW - 1; lastStandCFL = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveCfl")) { cfgLiveOnlyCFL = server.arg("liveCfl").toInt() == 1; buildRotationCFL(); }
-  if (server.hasArg("showStCfl")) { cfgShowStandCFL = server.arg("showStCfl").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStCfl")) { standUser[6] = server.arg("showStCfl").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("altCfl")) { setAltList(server.arg("altCfl"), 6, cfgAltCFL, sizeof(cfgAltCFL)); dirty = true; }
   if (server.hasArg("favCfl")) {
     String fc = server.arg("favCfl");
@@ -566,7 +568,7 @@ void handleSet() {
   }
   if (server.hasArg("spEpl")) { cfgSportEPL = server.arg("spEpl").toInt() == 1; dirty = true; if (cfgSportEPL) { lastFetchEPL = millis() - FETCH_MS_SLOW - 1; lastStandEPL = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveEpl")) { cfgLiveOnlyEPL = server.arg("liveEpl").toInt() == 1; buildRotationEPL(); }
-  if (server.hasArg("showStEpl")) { cfgShowStandEPL = server.arg("showStEpl").toInt() == 1; dirty = true; }
+  if (server.hasArg("showStEpl")) { standUser[7] = server.arg("showStEpl").toInt() == 1; applyFavOnly(); dirty = true; }
   if (server.hasArg("favEpl")) {
     String fe = server.arg("favEpl");
     fe.toUpperCase();
@@ -574,8 +576,9 @@ void handleSet() {
     buildRotationEPL();
   }
   if (server.hasArg("spNcaa")) { cfgSportNCAA = server.arg("spNcaa").toInt() == 1; dirty = true; if (cfgSportNCAA) { lastFetchNCAA = millis() - FETCH_MS_SLOW - 1; lastStandNCAA = millis() - STAND_MS - 1; } }
+  if (server.hasArg("favOnly")) { cfgFavOnly = server.arg("favOnly").toInt() & 0x1FF; rebuildAllRot(); }
   if (server.hasArg("liveNcaa")) { cfgLiveOnlyNCAA = server.arg("liveNcaa").toInt() == 1; buildRotationNCAA(); }
-  if (server.hasArg("showStNcaa")) { cfgShowStandNCAA = server.arg("showStNcaa").toInt() == 1; buildRotationNCAA(); if (cfgSportNCAA) lastFetchNCAA = millis() - FETCH_MS_SLOW - 1; }
+  if (server.hasArg("showStNcaa")) { standUser[4] = server.arg("showStNcaa").toInt() == 1; applyFavOnly(); buildRotationNCAA(); if (cfgSportNCAA) lastFetchNCAA = millis() - FETCH_MS_SLOW - 1; }
   {
     static const char* const cfKeys[5] = {"cfAcc", "cfB12", "cfB10", "cfSec", "cfP12"};
     bool confChanged = false;

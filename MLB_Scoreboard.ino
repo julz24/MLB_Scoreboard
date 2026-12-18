@@ -358,6 +358,10 @@ bool     cfgShowStandAHL  = true;  // classement par division (3 premiers) dans 
 // (bit 0 = gauche) ; 0 = dans la rotation. Un panneau n'appartient qu'a un sport.
 // Ordre des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL (comme renderUnified).
 #define NSPORT 9
+uint16_t cfgFavOnly = 0;     // 9.2.0 : bit k = ligue k "equipe favorite seulement" (autres matchs et classement caches)
+bool standUser[NSPORT];      // classement choisi dans la web UI ; cfgShowStand* = ce choix, mais faux si favori seulement (applyFavOnly)
+bool* const STAND_CFG[NSPORT] = {&cfgShowStandNHL, &cfgShowStandMLB, &cfgShowStandNFL, &cfgShowStandNBA, &cfgShowStandNCAA,
+                                 &cfgShowStandPWHL, &cfgShowStandCFL, &cfgShowStandEPL, &cfgShowStandAHL};
 uint8_t  cfgPin[NSPORT]   = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 // Ordre des tuiles de la page Sports (bouton Reorganiser) : numeros de sport, meme ordre que cfgPin.
 // Sert seulement a la page web : la rotation du tableau ne change pas.
@@ -458,6 +462,8 @@ void loadCfg() {
   cfgNcaaHors = prefs.getBool("cfHors", false);
   for (int k = 0; k < 7; k++) { char key[8]; snprintf(key, sizeof(key), "fnc%d", k); String fn = prefs.getString(key, ""); fn.toCharArray(cfgFavNCAA[k], 6); }
   { String fn = prefs.getString("favNhl", ""); fn.toCharArray(cfgFavTeamNHL, sizeof(cfgFavTeamNHL)); }
+  cfgFavOnly = prefs.getUShort("favOnly", 0);
+  for (int k = 0; k < NSPORT; k++) standUser[k] = *STAND_CFG[k];
   { String wc = prefs.getString("wxCity", ""); wc.toCharArray(cfgWxCity, sizeof(cfgWxCity)); }
   { String bn = prefs.getString("bname", DEFAULT_NAME); bn.toCharArray(cfgName, sizeof(cfgName)); if (!cfgName[0]) strcpy(cfgName, DEFAULT_NAME); }
   cfgPanels   = constrain(prefs.getUChar("panels", 4), PANELS_MIN, PANELS_MAX);
@@ -501,15 +507,16 @@ void saveCfg() {
   prefs.putUShort("schOnT", cfgSchedOnT);
   prefs.putBool("wxforce", cfgForceWeather);
   prefs.putBool("scroll", cfgScroll);
+  prefs.putUShort("favOnly", cfgFavOnly);
   prefs.putUChar("sspd", cfgScrollSpd);
   prefs.putUChar("tvdly", cfgTvDelay);
   prefs.putUChar("wxmode", cfgWxMode);
   prefs.putUChar("wxomin", cfgWxOvrMin);
   prefs.putBool("wildcard", cfgWildCard);
   prefs.putBool("wcNhl", cfgWildCardNHL);
-  prefs.putBool("showStMlb", cfgShowStandMLB);
-  prefs.putBool("showStNhl", cfgShowStandNHL);
-  prefs.putBool("showStNfl", cfgShowStandNFL);
+  prefs.putBool("showStMlb", standUser[1]);
+  prefs.putBool("showStNhl", standUser[0]);
+  prefs.putBool("showStNfl", standUser[2]);
   prefs.putBool("spNfl", cfgSportNFL);
   prefs.putBool("liveNfl", cfgLiveOnlyNFL);
   prefs.putString("favNfl", String(cfgFavTeamNFL));
@@ -528,25 +535,25 @@ void saveCfg() {
   prefs.putString("favPwhl", String(cfgFavTeamPWHL));
   prefs.putBool("spNba", cfgSportNBA);
   prefs.putBool("liveNba", cfgLiveOnlyNBA);
-  prefs.putBool("showStNba", cfgShowStandNBA);
+  prefs.putBool("showStNba", standUser[3]);
   prefs.putString("favNba", String(cfgFavTeamNBA));
   prefs.putBool("spCfl", cfgSportCFL);
   prefs.putBool("liveCfl", cfgLiveOnlyCFL);
-  prefs.putBool("showStCfl", cfgShowStandCFL);
-  prefs.putBool("showStPwhl", cfgShowStandPWHL);
+  prefs.putBool("showStCfl", standUser[6]);
+  prefs.putBool("showStPwhl", standUser[5]);
   prefs.putBool("spAhl", cfgSportAHL);
   prefs.putBool("liveAhl", cfgLiveOnlyAHL);
-  prefs.putBool("showStAhl", cfgShowStandAHL);
+  prefs.putBool("showStAhl", standUser[8]);
   prefs.putString("favAhl", String(cfgFavTeamAHL));
   prefs.putString("altCflL", cfgAltCFL);
   prefs.putString("favCfl", String(cfgFavTeamCFL));
   prefs.putBool("spEpl", cfgSportEPL);
   prefs.putBool("liveEpl", cfgLiveOnlyEPL);
-  prefs.putBool("showStEpl", cfgShowStandEPL);
+  prefs.putBool("showStEpl", standUser[7]);
   prefs.putString("favEpl", String(cfgFavTeamEPL));
   prefs.putBool("spNcaa", cfgSportNCAA);
   prefs.putBool("liveNcaa", cfgLiveOnlyNCAA);
-  prefs.putBool("showStNcaa", cfgShowStandNCAA);
+  prefs.putBool("showStNcaa", standUser[4]);
   prefs.putBool("cfAcc", cfgNcaaConf[0]);
   prefs.putBool("cfB12", cfgNcaaConf[1]);
   prefs.putBool("cfB10", cfgNcaaConf[2]);
