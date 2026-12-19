@@ -126,6 +126,8 @@ dialog#fwDlg::backdrop{background:rgba(0,0,0,.6)}
 #logsBox{display:none;background:#0a0b0d;color:#8fe08f;font-size:11px;line-height:1.4;padding:10px;border-radius:12px;
   max-height:300px;overflow-y:auto;white-space:pre-wrap;word-break:break-all;margin:14px 0 0}
 .gmh{display:flex;align-items:center;gap:8px;margin:0 4px 10px}
+.gbw{margin-top:4px;font-size:11px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.upBw{margin:-2px 0 6px 28px;font-size:12px;color:var(--mut)}
 .gmh .sec{margin:0;flex:1;font-size:16px;letter-spacing:0;color:var(--txt)}
 .arr{width:38px;height:38px;border-radius:19px;border:1px solid #8a9199;background:transparent;color:var(--txt);
   font-size:24px;line-height:1;cursor:pointer;padding:0 0 3px;flex:none}
@@ -341,7 +343,7 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_wcNhl">Classement meilleur 2e</label>
     <label class="sw"><input type="checkbox" id="wcNhl" onchange="set('wcNhl',this.checked?1:0)"><span class="sl"></span></label>
   </div>
-  <div class="row lgRow" onclick="lgOpen()"><div><div id="t_altLogoNhl">Logos</div><div class="hint" id="lgNhlN"></div></div>
+  <div class="row lgRow" onclick="lgDlgOpen()"><div><div id="t_altLogoNhl">Logos</div><div class="hint" id="lgNhlN"></div></div>
     <svg width="20" height="20" viewBox="0 0 24 24" style="flex:none;color:var(--mut)"><path fill="currentColor" d="M10 17l5-5-5-5z"/></svg>
   </div>
   <div class="row"><label id="t_wideNhl">Chronomètre en direct</label>
@@ -1521,7 +1523,8 @@ function gmRender(){
       return '<div class="gr'+(fin&&sc<ot?' dim':'')+'"><canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas>'+
              '<span class="gab">'+gmName(g,w)+'</span><span class="gsc">'+(g.st==0?'':sc)+'</span></div>'; };
     return '<div class="gt'+(gmId(g)==gmData.force?' sent':'')+'" onclick="gmShow('+i+')">'+row(0)+row(1)+
-           '<div class="gst"><span'+(g.st==1?' class="lv"':'')+'>'+gmStatus(g)+'</span><span class="lg">'+LG[g.s][lang]+'</span></div></div>';
+           '<div class="gst"><span'+(g.st==1?' class="lv"':'')+'>'+gmStatus(g)+'</span><span class="lg">'+LG[g.s][lang]+'</span></div>'+
+           (g.bw?'<div class="gbw" title="'+g.bw+'">'+g.bw+'</div>':'')+'</div>';
   }).join('');
   box.scrollLeft=sl;
   for(const c of box.querySelectorAll('canvas')) gmPaint(c);
@@ -1546,7 +1549,8 @@ function upRender(){
     u.g.map(x=>{ const g=Object.assign({s:u.s},x);
       const c=w=>'<canvas data-l="'+lk(g.s,gmKey(g,w))+'" width="1" height="1"></canvas><span>'+gmName(g,w)+'</span>';
       const CN=['ACC','Big 12','Big Ten','SEC','Pac-12'], cn=i=>i>=0&&i<5?CN[i]:(lang==0?'Hors conf.':'Non-conf.');
-      if(g.c) return '<div class="upR upC">'+c(0)+c(1)+'<span>'+g.t+'</span><span class="cf">'+(g.c[0]==g.c[1]||(g.c[0]<0&&g.c[1]<0)?cn(g.c[0]):cn(g.c[0])+' / '+cn(g.c[1]))+'</span></div>';
+      if(g.c) return '<div class="upR upC">'+c(0)+c(1)+'<span>'+g.t+'</span><span class="cf">'+(g.c[0]==g.c[1]||(g.c[0]<0&&g.c[1]<0)?cn(g.c[0]):cn(g.c[0])+' / '+cn(g.c[1]))+'</span></div>'+
+        (g.bw?'<div class="upBw">'+g.bw+'</div>':'');
       return '<div class="upR">'+c(0)+c(1)+'<span>'+g.t+'</span></div>';
     }).join('')).join('')+'</div>':'';
   for(const c of upBox.querySelectorAll('canvas')) gmPaint(c);
@@ -1677,7 +1681,7 @@ function lgPick(ab,m){
   if(m===1) alt.push(ab); if(m===2) rmx.push(ab);
   lgSave(alt,rmx);
 }
-function lgOpen(){ document.body.appendChild(lgDlg); lgSig=''; lgDlg.showModal(); lgRender(); }
+function lgDlgOpen(){ document.body.appendChild(lgDlg); lgSig=''; lgDlg.showModal(); lgRender(); }
 lgDlg.addEventListener('click',e=>{
   if(e.target===lgDlg) return lgDlg.close();
   const o=e.target.closest('.lgO'); if(o) return lgPick(o.dataset.a,+o.dataset.m);

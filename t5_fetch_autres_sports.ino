@@ -349,6 +349,30 @@ static bool ncaaConfWanted(int ci) {
   for (int k = 0; k < 7; k++) if (ncaaFavActive(k) && ncaaTeamConf(cfgFavNCAA[k]) == ci) return true;
   return false;
 }
+// 9.2.1 : nom du bowl / match special (notes ESPN) par paire d'equipes, pour la page web (matchs du jour et a venir).
+// shortcut: ecrit hors dataMutex ; au pire un nom tronque un instant dans la page web.
+struct NcaaNote { char a[6], h[6]; char t[64]; };
+static NcaaNote ncaaNotes[24];
+static uint8_t ncaaNoteNext = 0;
+static int ncaaNoteFind(const char* a, const char* h) {
+  for (int i = 0; i < 24; i++) if (ncaaNotes[i].a[0] && strncmp(ncaaNotes[i].a, a, 5) == 0 && strncmp(ncaaNotes[i].h, h, 5) == 0) return i;
+  return -1;
+}
+static void ncaaNoteSet(const char* a, const char* h, JsonVariantConst notes) {
+  const char* t = notes[0]["headline"] | "";
+  if (!a || !h || !a[0] || !h[0] || !t[0]) return;
+  String s = t;
+  s.replace("College Football Playoff", "CFP");
+  int p = s.indexOf(" Presented by"); if (p < 0) p = s.indexOf(" presented by");
+  if (p > 0) s.remove(p);
+  s.replace("\"", "'"); s.replace("\\", "/");               // reste valide dans le JSON de la page web
+  int i = ncaaNoteFind(a, h);
+  if (i < 0) { i = ncaaNoteNext; ncaaNoteNext = (ncaaNoteNext + 1) % 24; }
+  strlcpy(ncaaNotes[i].t, s.c_str(), sizeof(ncaaNotes[i].t));
+  strlcpy(ncaaNotes[i].a, a, sizeof(ncaaNotes[i].a));
+  strlcpy(ncaaNotes[i].h, h, sizeof(ncaaNotes[i].h));
+}
+const char* ncaaNoteFor(const char* a, const char* h) { int i = ncaaNoteFind(a, h); return i < 0 ? "" : ncaaNotes[i].t; }
 static GameNCAA ncaaTmp[MAX_GAMES_NCAA];
 static int  ncaaTmpN = 0, ncaaNextConf = 0, ncaaOkCount = 0, ncaaWanted = 0;
 static uint8_t ncaaFailMask = 0;     // conferences (bits 0..6) dont le telechargement a echoue dans ce cycle
@@ -401,6 +425,7 @@ bool fetchGamesNCAA() {
       JsonDocument filter;
       espnScoreboardFilter(filter);
       filter["events"][0]["competitions"][0]["competitors"][0]["team"]["conferenceId"] = true;   // ncaaEvHors()
+      filter["events"][0]["competitions"][0]["notes"][0]["headline"] = true;                      // nom du bowl
       JsonDocument doc(&psramAllocator);
       DeserializationError err = deserializeJson(doc, (char*)buf, blen,
                                                  DeserializationOption::Filter(filter),
@@ -425,6 +450,7 @@ bool fetchGamesNCAA() {
           if (dup) continue;
           ncaaNoteMissingLogo(g.awayAbbr);
           ncaaNoteMissingLogo(g.homeAbbr);
+          ncaaNoteSet(g.awayAbbr, g.homeAbbr, ev["competitions"][0]["notes"]);
           ncaaTmp[ncaaTmpN++] = g;
         }
       }

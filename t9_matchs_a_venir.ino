@@ -284,6 +284,7 @@ static bool upDayESPN(int k, UpDay& d, bool& done) {
   ef["date"] = true;
   JsonObject cf = ef["competitions"][0]["competitors"][0].to<JsonObject>();
   cf["homeAway"] = true; cf["team"]["abbreviation"] = true;
+  if (k == 4) ef["competitions"][0]["notes"][0]["headline"] = true;   // nom du bowl
   JsonDocument doc(&psramAllocator);
   if (!upGet("JourneeESPN", "site.api.espn.com", url, sc < 7 ? 1000000 : 3500000, filter, doc)) { done = false; return false; }
   for (JsonObject e : doc["events"].as<JsonArray>()) {
@@ -293,6 +294,7 @@ static bool upDayESPN(int k, UpDay& d, bool& done) {
       else a = c["team"]["abbreviation"] | "";
     }
     upCollect(d, bestDay, today, upIso(e["date"] | ""), a, h);
+    if (k == 4) ncaaNoteSet(a, h, e["competitions"][0]["notes"]);
   }
   done = bestDay != 0 || sc >= UP_SCAN_MAX;
   upScan[k] = done ? 0 : sc + 1;

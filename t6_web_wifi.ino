@@ -312,7 +312,14 @@ void handleGames() {
   }
   if (cfgSportNFL)  gjESPN(j, 2, gamesNFL, gameCountNFL);
   if (cfgSportNBA)  gjESPN(j, 3, gamesNBA, gameCountNBA);
-  if (cfgSportNCAA) gjESPN(j, 4, gamesNCAA, gameCountNCAA);
+  if (cfgSportNCAA) for (int i = 0; i < gameCountNCAA; i++) {   // 9.2.1 : + nom du bowl (bw)
+    const GameNCAA& g = gamesNCAA[i];
+    gjAdd(j, 4, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, g.period, g.clockStr, g.timeStr,
+          (g.wasOT ? 1 : 0) | (g.halftime ? 4 : 0));
+    const char* bw = ncaaNoteFor(g.awayAbbr, g.homeAbbr);
+    if (bw[0]) { j += ",\"bw\":\""; j += bw; j += "\""; }
+    j += "}";
+  }
   if (cfgSportPWHL) for (int i = 0; i < gameCountPWHL; i++) {
     const GamePWHL& g = gamesPWHL[i];
     gjAdd(j, 5, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, g.period, "", g.timeStr,
@@ -348,6 +355,7 @@ void handleGames() {
       j += b;
       if (k == 1) j += ",\"ka\":\"" + String(d.g[i].a) + "\",\"kh\":\"" + String(d.g[i].h) + "\"";
       if (k == 4) j += ",\"c\":[" + String(ncaaTeamConf(a)) + "," + String(ncaaTeamConf(h)) + "]";   // 9.2.0 : conferences (-1 = hors Power 5)
+      if (k == 4 && ncaaNoteFor(a, h)[0]) { j += ",\"bw\":\""; j += ncaaNoteFor(a, h); j += "\""; }   // 9.2.1 : nom du bowl
       j += "}";
     }
     j += "]}";
