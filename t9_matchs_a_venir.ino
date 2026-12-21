@@ -54,7 +54,7 @@ int upGameCount(int k) {
   switch (k) {
     case 0: return gameCountNHL;  case 1: return gameCount;     case 2: return gameCountNFL;  case 3: return gameCountNBA;
     case 4: return gameCountNCAA; case 5: return gameCountPWHL; case 6: return gameCountCFL;  case 7: return gameCountEPL;
-    case 8: return gameCountAHL;
+    case 8: return gameCountAHL;  case 9: return gameCountLHJMQ;
   }
   return 0;
 }
@@ -73,6 +73,7 @@ static bool upFavFor(int k, char* team, bool& plays) {
     case 6: strlcpy(team, cfgFavTeamCFL, 6);  plays = favIdxCFL >= 0;  break;
     case 7: strlcpy(team, cfgFavTeamEPL, 6);  plays = favIdxEPL >= 0;  break;
     case 8: strlcpy(team, cfgFavTeamAHL, 6);  plays = favIdxAHL >= 0;  break;
+    case 9: strlcpy(team, cfgFavTeamLHJMQ, 6); plays = favIdxLHJMQ >= 0; break;
   }
   return team[0] != 0;
 }
@@ -143,7 +144,7 @@ static void upDateStr(long day, char* out, size_t n, bool dash) {
   snprintf(out, n, dash ? "%04d-%02d-%02d" : "%04d%02d%02d", g.tm_year + 1900, g.tm_mon + 1, g.tm_mday);
 }
 
-static const char* const UP_ESPN[NSPORT] = {"", "", "football/nfl", "basketball/nba", "football/college-football", "", "", "soccer/eng.1", ""};
+static const char* const UP_ESPN[NSPORT] = {"", "", "football/nfl", "basketball/nba", "football/college-football", "", "", "soccer/eng.1", "", ""};
 
 // ---------------------------------------------------------------- prochain match du favori
 static bool upFavNHL(const char* ab, time_t& best) {
@@ -303,23 +304,28 @@ static bool upDayESPN(int k, UpDay& d, bool& done) {
 
 // LPHF : scorebar sur 200 jours (statut "1" = a venir) -> prochain match du favori ET prochaine journee.
 // 8.6.0 : AHL, meme lecture sur 21 jours (16 matchs par soir : 200 jours depasseraient 2 Mo).
-static bool upPWHL(const char* fav, time_t& best, UpDay& d, bool ahl) {
+// 9.3.0 : LHJMQ (lg 2), 21 jours comme l'AHL ; codes mis en majuscules.
+static bool upPWHL(const char* fav, time_t& best, UpDay& d, int lg) {
   time_t now = time(nullptr);
   long today = upLocalDay(now), bestDay = 0;
   String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=scorebar&key=";
-  url += ahl ? AHL_API_KEY : PWHL_API_KEY;
-  url += ahl ? "&fmt=json&client_code=ahl&lang=en&numberofdaysback=0&numberofdaysahead=21"
-             : "&fmt=json&client_code=pwhl&lang=en&numberofdaysback=0&numberofdaysahead=200";
+  url += lg == 1 ? AHL_API_KEY : lg == 2 ? LHJMQ_API_KEY : PWHL_API_KEY;
+  url += lg == 1 ? "&fmt=json&client_code=ahl&lang=en&numberofdaysback=0&numberofdaysahead=21"
+       : lg == 2 ? "&fmt=json&client_code=lhjmq&lang=en&numberofdaysback=0&numberofdaysahead=21"
+                 : "&fmt=json&client_code=pwhl&lang=en&numberofdaysback=0&numberofdaysahead=200";
   JsonDocument filter;
   JsonObject gf = filter["SiteKit"]["Scorebar"][0].to<JsonObject>();
   gf["GameDateISO8601"] = true; gf["HomeCode"] = true; gf["VisitorCode"] = true; gf["GameStatus"] = true;
   JsonDocument doc(&psramAllocator);
-  if (!upGet(ahl ? "ProchainAHL" : "ProchainPWHL", "lscluster.hockeytech.com", url, 600000, filter, doc)) return false;
+  if (!upGet(lg == 1 ? "ProchainAHL" : lg == 2 ? "ProchainLHJMQ" : "ProchainPWHL", "lscluster.hockeytech.com", url, 600000, filter, doc)) return false;
   for (JsonObject g : doc["SiteKit"]["Scorebar"].as<JsonArray>()) {
     int gs = atoi(g["GameStatus"] | "0");
     if (gs != 1 && gs != 0) continue;                           // en cours, termine, reporte
     time_t st = upIso(g["GameDateISO8601"] | "");
-    const char* a = g["VisitorCode"] | ""; const char* h = g["HomeCode"] | "";
+    char a[6], h[6];
+    strlcpy(a, g["VisitorCode"] | "", sizeof(a)); strlcpy(h, g["HomeCode"] | "", sizeof(h));
+    for (int c = 0; a[c]; c++) a[c] = toupper(a[c]);
+    for (int c = 0; h[c]; c++) h[c] = toupper(h[c]);
     if (fav[0] && (strcmp(a, fav) == 0 || strcmp(h, fav) == 0)) upBest(best, st, now);
     upCollect(d, bestDay, today, st, a, h);
   }
@@ -413,10 +419,10 @@ void upcomingStep(unsigned long now) {
     if (!favDue && !dayDue) continue;
     upRot = (k + 1) % NSPORT;
     size_t ps0 = heap_caps_get_free_size(MALLOC_CAP_SPIRAM), in0 = heap_caps_get_free_size(MALLOC_CAP_INTERNAL);
-    bool ht = k == 5 || k == 8;                                 // LPHF / AHL : une lecture donne le favori ET la journee
+    bool ht = k == 5 || k == 8 || k == 9;                       // LPHF / AHL / LHJMQ : une lecture donne le favori ET la journee
     if (ht || favDue) {
       time_t best = 0; UpDay d; d.n = 0;
-      bool ok = ht ? upPWHL(has && !plays ? team : "", best, d, k == 8)
+      bool ok = ht ? upPWHL(has && !plays ? team : "", best, d, k == 8 ? 1 : k == 9 ? 2 : 0)
               : (k == 0) ? upFavNHL(team, best) : (k == 1) ? upFavMLB(team, best) : upFavESPN(k, team, best);
       upFavTry[k] = millis(); upFavOk[k] = ok;
       upFavAt[k] = millis() + (ok ? UP_OK_MS : UP_RETRY_MS);

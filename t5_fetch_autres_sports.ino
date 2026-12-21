@@ -74,26 +74,28 @@ static void nhlSituationStep(unsigned long now) {
 // aujourd'hui, plus ceux en cours.
 const char* AHL_API_KEY = "50c2cd9b5e18e390";   // cle publique du site de l'AHL (theahl.com, comme Gameday)
 const char* PWHL_API_KEY = "446521baf8c38984";
+const char* LHJMQ_API_KEY = "f1aa699db3d81487";   // 9.3.0 : cle publique du site de la LHJMQ (chl.ca/lhjmq)
 
-// 8.6.0 : meme scorebar HockeyTech pour la PWHL et l'AHL (cle et client_code differents).
-static bool fetchScorebarHT(bool ahl) {
-  const char* tag = ahl ? "AHL" : "PWHL";
+// 8.6.0 : meme scorebar HockeyTech pour la PWHL, l'AHL et (9.3.0) la LHJMQ : lg 0 PWHL, 1 AHL, 2 LHJMQ.
+static bool fetchScorebarHT(int lg) {
+  static const char* const TAG[3] = {"PWHL", "AHL", "LHJMQ"};
+  const char* tag = TAG[lg];
   struct tm tmNow;
   if (!getSportDay(tmNow)) { logAdd(String(tag) + ": NTP pas pret"); return false; }
   tzOffsetSec = computeTzOffset();
 
   const char* host = "lscluster.hockeytech.com";
   String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=scorebar&key=";
-  url += ahl ? AHL_API_KEY : PWHL_API_KEY;
+  url += lg == 1 ? AHL_API_KEY : lg == 2 ? LHJMQ_API_KEY : PWHL_API_KEY;
   // Le "jour" du scorebar est en retard sur le notre (le 23 nov. a 6 h 52 HNE, il etait
   // encore le 22) : avec numberofdaysahead=1, les matchs d'aujourd'hui manquaient le matin.
   // On demande 3 jours de plus ; le filtre de date locale plus bas ne garde que les notres.
-  url += ahl ? "&fmt=json&client_code=ahl" : "&fmt=json&client_code=pwhl";
+  url += lg == 1 ? "&fmt=json&client_code=ahl" : lg == 2 ? "&fmt=json&client_code=lhjmq" : "&fmt=json&client_code=pwhl";
   url += "&lang=en&numberofdaysback=1&numberofdaysahead=3";
 
   // ~2,5 Ko par match ; 5 jours = rarement plus de 20 matchs.
   int idx = 0;
-  uint8_t* buf = httpsDownload(ahl ? "fetchGamesAHL" : "fetchGamesPWHL", host, url, 200000, idx);
+  uint8_t* buf = httpsDownload(lg == 1 ? "fetchGamesAHL" : lg == 2 ? "fetchGamesLHJMQ" : "fetchGamesPWHL", host, url, 200000, idx);
   if (!buf) return false;
 
   JsonDocument filter;
@@ -116,8 +118,8 @@ static bool fetchScorebarHT(bool ahl) {
 
   long todayDay = nflDaysFromCivil(tmNow.tm_year + 1900, tmNow.tm_mon + 1, tmNow.tm_mday);
   int n = 0, total = 0;
-  GamePWHL* out = ahl ? gamesAHL : gamesPWHL;
-  int maxN = ahl ? MAX_GAMES_AHL : MAX_GAMES_PWHL;
+  GamePWHL* out = lg == 1 ? gamesAHL : lg == 2 ? gamesLHJMQ : gamesPWHL;
+  int maxN = lg == 1 ? MAX_GAMES_AHL : lg == 2 ? MAX_GAMES_LHJMQ : MAX_GAMES_PWHL;
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
   for (JsonObject ev : arr) {
@@ -126,6 +128,7 @@ static bool fetchScorebarHT(bool ahl) {
     GamePWHL g;
     strncpy(g.awayAbbr, ev["VisitorCode"] | "???", 3); g.awayAbbr[3] = 0;
     strncpy(g.homeAbbr, ev["HomeCode"]    | "???", 3); g.homeAbbr[3] = 0;
+    for (int c = 0; c < 3; c++) { g.awayAbbr[c] = toupper(g.awayAbbr[c]); g.homeAbbr[c] = toupper(g.homeAbbr[c]); }   // LHJMQ : "BaC", "VdO"
     g.awayScore = atoi(ev["VisitorGoals"] | "0");     // tout est en texte dans cette API
     g.homeScore = atoi(ev["HomeGoals"]    | "0");
     g.period    = (uint8_t)atoi(ev["Period"] | "0");
@@ -139,9 +142,9 @@ static bool fetchScorebarHT(bool ahl) {
     else if (gs == 1 || gs == 0)                     g.state = 0;
     else {
       g.state = 1;
-      static int lastLoggedGs[2] = {-1, -1};   // statut "en direct" encore non confirme : on le note une fois
-      if (gs != lastLoggedGs[ahl]) {
-        lastLoggedGs[ahl] = gs;
+      static int lastLoggedGs[3] = {-1, -1, -1};   // statut "en direct" encore non confirme : on le note une fois
+      if (gs != lastLoggedGs[lg]) {
+        lastLoggedGs[lg] = gs;
         logAdd(String(tag) + ": statut " + String(gs) + " \"" + String(gss) + "\" per=" + String(pns) +
                " (match " + String(ev["ID"] | "?") + ") traite comme EN DIRECT");
       }
@@ -171,15 +174,19 @@ static bool fetchScorebarHT(bool ahl) {
     }
     out[n++] = g;
   }
-  if (ahl) { gameCountAHL = n; buildRotationAHL(); } else { gameCountPWHL = n; buildRotationPWHL(); }
+  if (lg == 1)      { gameCountAHL = n;   buildRotationAHL(); }
+  else if (lg == 2) { gameCountLHJMQ = n; buildRotationLHJMQ(); }
+  else              { gameCountPWHL = n;  buildRotationPWHL(); }
   dirty = true;
   logAdd(String(tag) + ": " + String(n) + " matchs aujourd'hui sur " + String(total) +
-         " recus (favori idx=" + String(ahl ? favIdxAHL : favIdxPWHL) + ", rotation=" + String(ahl ? rotCountAHL : rotCountPWHL) + ")");
+         " recus (favori idx=" + String(lg == 1 ? favIdxAHL : lg == 2 ? favIdxLHJMQ : favIdxPWHL) +
+         ", rotation=" + String(lg == 1 ? rotCountAHL : lg == 2 ? rotCountLHJMQ : rotCountPWHL) + ")");
   xSemaphoreGive(dataMutex);
   return true;
 }
-bool fetchGamesPWHL() { return fetchScorebarHT(false); }
-bool fetchGamesAHL()  { return fetchScorebarHT(true); }
+bool fetchGamesPWHL()  { return fetchScorebarHT(0); }
+bool fetchGamesAHL()   { return fetchScorebarHT(1); }
+bool fetchGamesLHJMQ() { return fetchScorebarHT(2); }
 
 // Matchs NBA du jour (heure locale) + ceux en cours. Meme filtre de jour que la NFL.
 bool fetchGamesNBA() {
@@ -1054,6 +1061,47 @@ bool fetchStandingsPWHL() {
   dirty = true;
   xSemaphoreGive(dataMutex);
   logAdd("ClassementPWHL: " + String(nn[0]) + " Est, " + String(nn[1]) + " Ouest");
+  return true;
+}
+
+// ====================== CLASSEMENT LHJMQ (9.3.0) ======================
+// Meme API que la PWHL, stat=conference : Est puis Ouest (equipes deja triees par rang), codes mis en majuscules.
+bool fetchStandingsLHJMQ() {
+  String url = "https://lscluster.hockeytech.com/feed/index.php?feed=modulekit&view=statviewtype&type=standings&stat=conference&key=";
+  url += LHJMQ_API_KEY;
+  url += "&fmt=json&client_code=lhjmq&lang=en";
+  int blen = 0;
+  uint8_t* buf = httpsDownload("ClassementLHJMQ", "lscluster.hockeytech.com", url, 120000, blen);
+  if (!buf) return false;
+  JsonDocument filter;
+  JsonObject f = filter["SiteKit"]["Statviewtype"][0].to<JsonObject>();
+  f["team_code"] = true; f["points"] = true; f["conference_name"] = true;
+  JsonDocument doc(&psramAllocator);
+  DeserializationError err = deserializeJson(doc, (char*)buf, blen, DeserializationOption::Filter(filter));
+  free(buf);
+  if (err) { logAdd("ClassementLHJMQ: JSON " + String(err.c_str())); return false; }
+  StandTeamPWHL tt[2][10];
+  int nn[2] = {0, 0};
+  for (JsonObject r : doc["SiteKit"]["Statviewtype"].as<JsonArray>()) {
+    const char* code = r["team_code"] | "";
+    if (!code[0]) continue;                               // ligne d'en-tete de conference
+    int c = strstr(r["conference_name"] | "", "East") ? 0 : 1;
+    if (nn[c] >= 10) continue;
+    StandTeamPWHL& t = tt[c][nn[c]++];
+    strlcpy(t.abbr, code, sizeof(t.abbr));
+    for (char* p = t.abbr; *p; p++) *p = toupper(*p);
+    t.pts = atoi(r["points"] | "0");
+  }
+  if (nn[0] + nn[1] == 0) { logAdd("ClassementLHJMQ: aucune equipe"); return false; }
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  for (int c = 0; c < 2; c++) {
+    for (int i = 0; i < nn[c]; i++) standConfLHJMQ[c].teams[i] = tt[c][i];
+    standConfLHJMQ[c].n = nn[c];
+  }
+  standValidLHJMQ = true;
+  dirty = true;
+  xSemaphoreGive(dataMutex);
+  logAdd("ClassementLHJMQ: " + String(nn[0]) + " Est, " + String(nn[1]) + " Ouest");
   return true;
 }
 

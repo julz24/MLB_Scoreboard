@@ -237,6 +237,11 @@ void handleState() {
   j += ",\"liveAhl\":" + String(cfgLiveOnlyAHL ? "true" : "false");
   j += ",\"showStAhl\":" + String(standUser[8] ? "true" : "false");
   j += ",\"gamesAhl\":" + String(gameCountAHL);
+  j += ",\"spQm\":" + String(cfgSportLHJMQ ? "true" : "false");
+  j += ",\"favQm\":\"" + String(cfgFavTeamLHJMQ) + "\"";
+  j += ",\"liveQm\":" + String(cfgLiveOnlyLHJMQ ? "true" : "false");
+  j += ",\"showStQm\":" + String(standUser[9] ? "true" : "false");
+  j += ",\"gamesQm\":" + String(gameCountLHJMQ);
   j += ",\"spNcaa\":" + String(cfgSportNCAA ? "true" : "false");
   for (int k = 0; k < 7; k++) j += ",\"favNc" + String(k) + "\":\"" + String(cfgFavNCAA[k]) + "\"";
   j += ",\"liveNcaa\":" + String(cfgLiveOnlyNCAA ? "true" : "false");
@@ -260,6 +265,7 @@ void handleState() {
     for (int i = 0; i < gameCountCFL; i++)  if (gamesCFL[i].state == 1)  lv[6]++;
     for (int i = 0; i < gameCountEPL; i++)  if (gamesEPL[i].state == 1)  lv[7]++;
     for (int i = 0; i < gameCountAHL; i++)  if (gamesAHL[i].state == 1)  lv[8]++;
+    for (int i = 0; i < gameCountLHJMQ; i++) if (gamesLHJMQ[i].state == 1) lv[9]++;
     j += ",\"liveN\":[";
     for (int k = 0; k < NSPORT; k++) j += (k ? "," : "") + String(lv[k]);
     j += "]"; }
@@ -330,6 +336,11 @@ void handleGames() {
   if (cfgSportAHL) for (int i = 0; i < gameCountAHL; i++) {
     const GamePWHL& g = gamesAHL[i];
     gjAdd(j, 8, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, g.period, "", g.timeStr,
+          (g.wasOT ? 1 : 0) | (g.wasSO ? 2 : 0) | (g.intermission ? 4 : 0)); j += "}";
+  }
+  if (cfgSportLHJMQ) for (int i = 0; i < gameCountLHJMQ; i++) {
+    const GamePWHL& g = gamesLHJMQ[i];
+    gjAdd(j, 9, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, g.period, "", g.timeStr,
           (g.wasOT ? 1 : 0) | (g.wasSO ? 2 : 0) | (g.intermission ? 4 : 0)); j += "}";
   }
   // 4.2.0 : prochaine journee des ligues actives (section "Matchs a venir", non cliquable) ; 6.1.0 : meme si elles jouent aujourd'hui.
@@ -411,6 +422,7 @@ void handleLogo() {
     case 6: px = cflLogoByAbbrev(a.c_str(), server.hasArg("alt") ? server.arg("alt") == "1" : altListHas(cfgAltCFL, a.c_str())); break;
     case 7: px = eplLogoByAbbrev(a.c_str()); break;
     case 8: px = ahlLogoByAbbrev(a.c_str()); break;
+    case 9: px = lhjmqLogoByAbbrev(a.c_str()); break;
   }
   if (!px) { server.send(404, "text/plain", "aucun logo"); return; }
   static uint8_t buf[2 + 28 * 28 * 2];
@@ -516,7 +528,7 @@ void handleSet() {
   if (server.hasArg("tdAnim"))   { cfgGoalAnimNFL = server.arg("tdAnim").toInt() == 1; }
   if (server.hasArg("winAnim")) { cfgWinAnim = server.arg("winAnim").toInt() == 1; }
   if (server.hasArg("testGoal") && server.arg("testGoal").toInt() == 3) {   // "Tester" victoire : 1er sport avec un favori (sinon LNH MTL)
-    const char* favs[NSPORT] = {cfgFavTeamNHL, "", cfgFavTeamNFL, cfgFavTeamNBA, "", cfgFavTeamPWHL, cfgFavTeamCFL, cfgFavTeamEPL, cfgFavTeamAHL};
+    const char* favs[NSPORT] = {cfgFavTeamNHL, "", cfgFavTeamNFL, cfgFavTeamNBA, "", cfgFavTeamPWHL, cfgFavTeamCFL, cfgFavTeamEPL, cfgFavTeamAHL, cfgFavTeamLHJMQ};
     char mlb[6]; snprintf(mlb, sizeof(mlb), "%d", cfgFavTeam); if (cfgFavTeam > 0) favs[1] = mlb;
     int sp = 0; while (sp < NSPORT && !favs[sp][0]) sp++;
     if (sp == NSPORT) { sp = 0; favs[0] = "MTL"; }
@@ -555,6 +567,15 @@ void handleSet() {
     fa.toCharArray(cfgFavTeamAHL, sizeof(cfgFavTeamAHL));
     buildRotationAHL();
   }
+  if (server.hasArg("spQm")) { cfgSportLHJMQ = server.arg("spQm").toInt() == 1; dirty = true; if (cfgSportLHJMQ) { lastFetchLHJMQ = millis() - FETCH_MS_SLOW - 1; lastStandLHJMQ = millis() - STAND_MS - 1; } }
+  if (server.hasArg("showStQm")) { standUser[9] = server.arg("showStQm").toInt() == 1; applyFavOnly(); dirty = true; }
+  if (server.hasArg("liveQm")) { cfgLiveOnlyLHJMQ = server.arg("liveQm").toInt() == 1; buildRotationLHJMQ(); }
+  if (server.hasArg("favQm")) {
+    String fa = server.arg("favQm");
+    fa.toUpperCase();
+    fa.toCharArray(cfgFavTeamLHJMQ, sizeof(cfgFavTeamLHJMQ));
+    buildRotationLHJMQ();
+  }
   if (server.hasArg("spNba")) { cfgSportNBA = server.arg("spNba").toInt() == 1; dirty = true; if (cfgSportNBA) { lastFetchNBA = millis() - FETCH_MS_SLOW - 1; lastStandNBA = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveNba")) { cfgLiveOnlyNBA = server.arg("liveNba").toInt() == 1; buildRotationNBA(); }
   if (server.hasArg("showStNba")) { standUser[3] = server.arg("showStNba").toInt() == 1; applyFavOnly(); dirty = true; }
@@ -584,7 +605,7 @@ void handleSet() {
     buildRotationEPL();
   }
   if (server.hasArg("spNcaa")) { cfgSportNCAA = server.arg("spNcaa").toInt() == 1; dirty = true; if (cfgSportNCAA) { lastFetchNCAA = millis() - FETCH_MS_SLOW - 1; lastStandNCAA = millis() - STAND_MS - 1; } }
-  if (server.hasArg("favOnly")) { cfgFavOnly = server.arg("favOnly").toInt() & 0x1FF; rebuildAllRot(); }
+  if (server.hasArg("favOnly")) { cfgFavOnly = server.arg("favOnly").toInt() & 0x3FF; rebuildAllRot(); }
   if (server.hasArg("liveNcaa")) { cfgLiveOnlyNCAA = server.arg("liveNcaa").toInt() == 1; buildRotationNCAA(); }
   if (server.hasArg("showStNcaa")) { standUser[4] = server.arg("showStNcaa").toInt() == 1; applyFavOnly(); buildRotationNCAA(); if (cfgSportNCAA) lastFetchNCAA = millis() - FETCH_MS_SLOW - 1; }
   {

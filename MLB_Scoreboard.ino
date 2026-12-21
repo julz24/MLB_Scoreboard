@@ -61,6 +61,7 @@
 #include "logos_nfl_shield.h"
 #include "logos_pwhl.h"        // logos PWHL 20x20 (cle = code d'equipe HockeyTech)
 #include "logos_ahl.h"         // logos AHL 20x20 (cle = code d'equipe HockeyTech)
+#include "logos_lhjmq.h"       // 9.3.0 : logos LHJMQ 20x20 (cle = code HockeyTech en majuscules)
 #include "logos_nba.h"         // logos NBA 20x20 (cle = abreviation ESPN)
 #include "logos_ncaa.h"        // logos NCAA football 20x20 (cle = abreviation ESPN)
 #include "a_venir.h"           // matchs a venir : prochain match du favori, prochaine journee d'une ligue
@@ -354,18 +355,22 @@ bool     cfgSportAHL      = false; // 8.6.0 : AHL active (desactivee par defaut)
 char     cfgFavTeamAHL[4] = "";    // code AHL favori (LAV, TOR...) ; "" = aucun
 bool     cfgLiveOnlyAHL   = false; // AHL : matchs en direct seulement
 bool     cfgShowStandAHL  = true;  // classement par division (3 premiers) dans la rotation
+bool     cfgSportLHJMQ      = false; // 9.3.0 : LHJMQ active (desactivee par defaut) ; meme flux HockeyTech que la PWHL
+char     cfgFavTeamLHJMQ[4] = "";    // code LHJMQ favori (QUE, GAT...) ; "" = aucun
+bool     cfgLiveOnlyLHJMQ   = false; // LHJMQ : matchs en direct seulement
+bool     cfgShowStandLHJMQ  = true;  // classement par conference (Est, Ouest) dans la rotation
 // Epingler un sport a un ou plusieurs panneaux : cfgPin[sport] = panneaux coches, bit i = panneau i+1
 // (bit 0 = gauche) ; 0 = dans la rotation. Un panneau n'appartient qu'a un sport.
-// Ordre des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL (comme renderUnified).
-#define NSPORT 9
+// Ordre des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL, 9 LHJMQ (comme renderUnified).
+#define NSPORT 10
 uint16_t cfgFavOnly = 0;     // 9.2.0 : bit k = ligue k "equipe favorite seulement" (autres matchs et classement caches)
 bool standUser[NSPORT];      // classement choisi dans la web UI ; cfgShowStand* = ce choix, mais faux si favori seulement (applyFavOnly)
 bool* const STAND_CFG[NSPORT] = {&cfgShowStandNHL, &cfgShowStandMLB, &cfgShowStandNFL, &cfgShowStandNBA, &cfgShowStandNCAA,
-                                 &cfgShowStandPWHL, &cfgShowStandCFL, &cfgShowStandEPL, &cfgShowStandAHL};
-uint8_t  cfgPin[NSPORT]   = {0, 0, 0, 0, 0, 0, 0, 0, 0};
+                                 &cfgShowStandPWHL, &cfgShowStandCFL, &cfgShowStandEPL, &cfgShowStandAHL, &cfgShowStandLHJMQ};
+uint8_t  cfgPin[NSPORT]   = {0, 0, 0, 0, 0, 0, 0, 0, 0, 0};
 // Ordre des tuiles de la page Sports (bouton Reorganiser) : numeros de sport, meme ordre que cfgPin.
 // Sert seulement a la page web : la rotation du tableau ne change pas.
-uint8_t  cfgTileOrd[NSPORT] = {0, 1, 2, 3, 4, 5, 6, 7, 8};
+uint8_t  cfgTileOrd[NSPORT] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9};
 
 // ----- Position de la meteo (plus aucune ville/cle ecrite en dur) -----
 // Par defaut : AUTOMATIQUE = geolocalisation de l'adresse IP publique de la
@@ -441,6 +446,10 @@ void loadCfg() {
   cfgLiveOnlyAHL  = prefs.getBool("liveAhl", false);
   cfgShowStandAHL = prefs.getBool("showStAhl", true);
   { String fa = prefs.getString("favAhl", ""); fa.toCharArray(cfgFavTeamAHL, sizeof(cfgFavTeamAHL)); }
+  cfgSportLHJMQ     = prefs.getBool("spQm", false);
+  cfgLiveOnlyLHJMQ  = prefs.getBool("liveQm", false);
+  cfgShowStandLHJMQ = prefs.getBool("showStQm", true);
+  { String fa = prefs.getString("favQm", ""); fa.toCharArray(cfgFavTeamLHJMQ, sizeof(cfgFavTeamLHJMQ)); }
   if (prefs.isKey("altCflL")) prefs.getString("altCflL", cfgAltCFL, sizeof(cfgAltCFL));
   else if (prefs.getBool("altLogoCfl", false)) {   // ancien interrupteur global
     strcpy(cfgAltCFL, ",");
@@ -545,6 +554,10 @@ void saveCfg() {
   prefs.putBool("liveAhl", cfgLiveOnlyAHL);
   prefs.putBool("showStAhl", standUser[8]);
   prefs.putString("favAhl", String(cfgFavTeamAHL));
+  prefs.putBool("spQm", cfgSportLHJMQ);
+  prefs.putBool("liveQm", cfgLiveOnlyLHJMQ);
+  prefs.putBool("showStQm", standUser[9]);
+  prefs.putString("favQm", String(cfgFavTeamLHJMQ));
   prefs.putString("altCflL", cfgAltCFL);
   prefs.putString("favCfl", String(cfgFavTeamCFL));
   prefs.putBool("spEpl", cfgSportEPL);
@@ -663,6 +676,15 @@ int  favIdxAHL = -1;
 int  rotListAHL[MAX_GAMES_AHL];
 int  rotCountAHL = 0, rotBaseAHL = 0;
 unsigned long lastFetchAHL = 0, lastStandAHL = 0;
+
+// 9.3.0 : LHJMQ, meme structure que la PWHL (HockeyTech scorebar). 18 equipes : 9 matchs par jour au plus.
+#define MAX_GAMES_LHJMQ 10
+GamePWHL gamesLHJMQ[MAX_GAMES_LHJMQ];
+int  gameCountLHJMQ = 0;
+int  favIdxLHJMQ = -1;
+int  rotListLHJMQ[MAX_GAMES_LHJMQ];
+int  rotCountLHJMQ = 0, rotBaseLHJMQ = 0;
+unsigned long lastFetchLHJMQ = 0, lastStandLHJMQ = 0;
 unsigned long lastFetchEPL = 0, lastStandEPL = 0;
 
 GameNCAA gamesNCAA[MAX_GAMES_NCAA];
@@ -933,6 +955,14 @@ StandConfPWHL standDivAHL[4] = {
   { "PAC.",  "PAC.",  {}, 0 },
 };
 bool standValidAHL = false;
+
+// 9.3.0 : classement LHJMQ par conference (Est 10 equipes, Ouest 8), 3 par diapositive comme la PWHL.
+StandConfPWHL standConfLHJMQ[2] = {
+  { "EST",   "EAST", {}, 0 },
+  { "OUEST", "WEST", {}, 0 },
+};
+bool standValidLHJMQ = false;
+int lhjmqStandSlides() { return (standConfLHJMQ[0].n + 2) / 3 + (standConfLHJMQ[1].n + 2) / 3; }
 
 // ====================== CLASSEMENT EPL (globals) ======================
 // site.api.espn.com/apis/v2/sports/soccer/eng.1/standings : une seule table de 20 equipes,

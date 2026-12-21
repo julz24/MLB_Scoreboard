@@ -5,7 +5,7 @@
 // ============================================================
 
 // ====================== ROTATION PAR SPORTS (8 sports, 4 panneaux) ======================
-// Ordre fixe des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL (NSPORT : MLB_Scoreboard.ino).
+// Ordre fixe des sports : 0 NHL, 1 MLB, 2 NFL, 3 NBA, 4 NCAA, 5 PWHL, 6 CFL, 7 EPL, 8 AHL, 9 LHJMQ (NSPORT : MLB_Scoreboard.ino).
 //  - Chaque sport actif a SON panneau : match du favori epingle, sinon le match
 //    courant de sa rotation, sinon son classement, sinon "AUCUN MATCH".
 //  - Un sport EPINGLE (page Sports) garde son panneau et sort de la rotation.
@@ -26,6 +26,7 @@ static bool sportOn(int k) {
     case 6: return cfgSportCFL;
     case 7: return cfgSportEPL;
     case 8: return cfgSportAHL;
+    case 9: return cfgSportLHJMQ;
   }
   return false;
 }
@@ -58,6 +59,9 @@ static int sportGameList(int k, int* out, int& pinned) {
   } else if (k == 8) {
     if (favIdxAHL >= 0) { out[n++] = favIdxAHL; pinned = 1; }
     for (int i = 0; i < rotCountAHL && n < 48; i++) out[n++] = rotListAHL[i];
+  } else if (k == 9) {
+    if (favIdxLHJMQ >= 0) { out[n++] = favIdxLHJMQ; pinned = 1; }
+    for (int i = 0; i < rotCountLHJMQ && n < 48; i++) out[n++] = rotListLHJMQ[i];
   } else if (k == 4) {
     for (int f = 0; f < 7; f++) {
       if (!ncaaFavActive(f) || favListNCAA[f] < 0) continue;
@@ -83,10 +87,11 @@ static bool sportHasContent(int k) {
     case 6: return sportGameList(6, L, pinned) > 0 || (cfgShowStandCFL && standValidCFL);
     case 7: return sportGameList(7, L, pinned) > 0 || (cfgShowStandEPL && standValidEPL);
     case 8: return sportGameList(8, L, pinned) > 0 || (cfgShowStandAHL && standValidAHL);
+    case 9: return sportGameList(9, L, pinned) > 0 || (cfgShowStandLHJMQ && standValidLHJMQ);
   }
   return false;
 }
-static int sportRotBase(int k) { return k == 3 ? rotBaseNBA : k == 4 ? rotBaseNCAA : k == 6 ? rotBaseCFL : k == 7 ? rotBaseEPL : k == 8 ? rotBaseAHL : rotBasePWHL; }
+static int sportRotBase(int k) { return k == 3 ? rotBaseNBA : k == 4 ? rotBaseNCAA : k == 6 ? rotBaseCFL : k == 7 ? rotBaseEPL : k == 8 ? rotBaseAHL : k == 9 ? rotBaseLHJMQ : rotBasePWHL; }
 
 static void drawNewGame(int k, int px, int idx) {
   if (k == 3 && idx >= 0 && idx < gameCountNBA)   drawPanelNBA(px, gamesNBA[idx]);
@@ -95,6 +100,7 @@ static void drawNewGame(int k, int px, int idx) {
   if (k == 6 && idx >= 0 && idx < gameCountCFL)   drawPanelCFL(px, gamesCFL[idx]);
   if (k == 7 && idx >= 0 && idx < gameCountEPL)   drawPanelEPL(px, gamesEPL[idx]);
   if (k == 8 && idx >= 0 && idx < gameCountAHL)   drawPanelAHL(px, gamesAHL[idx]);
+  if (k == 9 && idx >= 0 && idx < gameCountLHJMQ) drawPanelLHJMQ(px, gamesLHJMQ[idx]);
 }
 
 // Position du match montre sur le panneau principal d'un sport nouveau. Avec des favoris
@@ -112,7 +118,8 @@ static void drawNewPrimary(int k, int px) {
   // 4.2.0 : favori sans match aujourd'hui -> son prochain match, en alternance avec les autres matchs / le classement
   bool stand = (k == 3 && cfgShowStandNBA && standValidNBA) || (k == 4 && cfgShowStandNCAA && rankValidNCAA) ||
                (k == 6 && cfgShowStandCFL && standValidCFL) || (k == 7 && cfgShowStandEPL && standValidEPL) ||
-               (k == 5 && cfgShowStandPWHL && standValidPWHL) || (k == 8 && cfgShowStandAHL && standValidAHL);
+               (k == 5 && cfgShowStandPWHL && standValidPWHL) || (k == 8 && cfgShowStandAHL && standValidAHL) ||
+               (k == 9 && cfgShowStandLHJMQ && standValidLHJMQ);
   if (k == 4 && pinned > 0) {                                // 9.2.0 : favoris du jour puis prochain match de chaque autre favori
     int LL[7], nl = ncaaLaterList(LL), c = combinedStandRot % (pinned + nl);
     if (c >= pinned) drawFavLater(4, px, LL[c - pinned]); else drawNewGame(4, px, L[c]);
@@ -161,6 +168,14 @@ static void drawNewPrimary(int k, int px) {
       return;
     }
     drawNoGameAHL(px);
+  } else if (k == 9) {
+    if (cfgShowStandLHJMQ && standValidLHJMQ) {               // Est 1-3, Est 4-6... Ouest a tour de role
+      int di = combinedStandRot % lhjmqStandSlides();
+      standMarkShown(144 + di);
+      drawStandingsLHJMQ(px, di);
+      return;
+    }
+    drawNoGameLHJMQ(px);
   } else {
     if (cfgShowStandPWHL && standValidPWHL) {                 // Est 1-3, Est 4-6, Ouest... a tour de role
       int di = combinedStandRot % pwhlStandSlides();
@@ -223,7 +238,7 @@ static void drawSportPrimary(int k, int px, bool wide) {
     else if (rotCountNFL > 0) drawPanelNFL(px, gamesNFL[rotListNFL[rotBaseNFL % rotCountNFL]]);
     else                      { if (!drawStandingsSport(px, 2)) drawNoGameNFL(px); }
   } else {
-    drawNewPrimary(k, px);                                    // NBA / NCAA / PWHL / CFL / EPL / AHL
+    drawNewPrimary(k, px);                                    // NBA / NCAA / PWHL / CFL / EPL / AHL / LHJMQ
   }
 }
 
@@ -279,6 +294,7 @@ static int forcedIdx() {
     case 6: FIND_FORCED(gamesCFL, gameCountCFL);
     case 7: FIND_FORCED(gamesEPL, gameCountEPL);
     case 8: FIND_FORCED(gamesAHL, gameCountAHL);
+    case 9: FIND_FORCED(gamesLHJMQ, gameCountLHJMQ);
   }
   return -1;
 }
@@ -303,6 +319,7 @@ static int drawForced(int px, int room) {
     case 6: drawPanelCFL(px, gamesCFL[i]); return 1;
     case 7: drawPanelEPL(px, gamesEPL[i]); return 1;
     case 8: drawPanelAHL(px, gamesAHL[i]); return 1;
+    case 9: drawPanelLHJMQ(px, gamesLHJMQ[i]); return 1;
   }
   return 0;
 }
@@ -336,7 +353,7 @@ static bool favToday(int k) {
   int L[48], p = 0; sportGameList(k, L, p);
   for (int i = 0; i < p; i++) {                    // LPHF, NBA, NCAA, LCF, EPL : aussi seulement si le match n'est pas termine
     uint8_t st = k == 3 ? gamesNBA[L[i]].state : k == 4 ? gamesNCAA[L[i]].state : k == 5 ? gamesPWHL[L[i]].state :
-                 k == 6 ? gamesCFL[L[i]].state : k == 8 ? gamesAHL[L[i]].state : gamesEPL[L[i]].state;
+                 k == 6 ? gamesCFL[L[i]].state : k == 8 ? gamesAHL[L[i]].state : k == 9 ? gamesLHJMQ[L[i]].state : gamesEPL[L[i]].state;
     if (st != 2) return true;
   }
   return false;
@@ -355,6 +372,7 @@ static void drawLeagueTile(int k, int px) {
     case 5:  lg = LG_BOOT_PWHL; w = LG_BOOT_PWHL_W; h = LG_BOOT_PWHL_H; break;
     case 6:  lg = LOGO_CFL_LEAGUE; w = CFL_LEAGUE_W; h = CFL_LEAGUE_H; break;
     case 8:  lg = LOGO_AHL_LEAGUE; w = AHL_LEAGUE_W; h = AHL_LEAGUE_H; break;
+    case 9:  lg = LOGO_LHJMQ_LEAGUE; w = LHJMQ_LEAGUE_W; h = LHJMQ_LEAGUE_H; break;
     default: lg = LOGO_EPL_LEAGUE; w = EPL_LEAGUE_W; h = EPL_LEAGUE_H; break;
   }
   int xo = px + (PANEL_RES_X - w) / 2, yo = (PANEL_RES_Y - h) / 2;
@@ -613,6 +631,7 @@ bool favOnlyOn(int k) {
     case 0: return cfgFavTeamNHL[0] != 0;  case 1: return cfgFavTeam != 0;        case 2: return cfgFavTeamNFL[0] != 0;
     case 3: return cfgFavTeamNBA[0] != 0;  case 5: return cfgFavTeamPWHL[0] != 0; case 6: return cfgFavTeamCFL[0] != 0;
     case 7: return cfgFavTeamEPL[0] != 0;  case 8: return cfgFavTeamAHL[0] != 0;
+    case 9: return cfgFavTeamLHJMQ[0] != 0;
     case 4: for (int f = 0; f < 7; f++) if (ncaaFavActive(f)) return true; return false;
   }
   return false;
@@ -627,7 +646,7 @@ void applyFavOnly() {
 void rebuildAllRot() {
   applyFavOnly();
   buildRotation(); buildRotationNHL(); buildRotationNFL(); buildRotationNBA(); buildRotationNCAA();
-  buildRotationPWHL(); buildRotationCFL(); buildRotationEPL(); buildRotationAHL();
+  buildRotationPWHL(); buildRotationCFL(); buildRotationEPL(); buildRotationAHL(); buildRotationLHJMQ();
   dirty = true;
 }
 void buildRotation() {
@@ -666,6 +685,9 @@ void buildRotationPWHL() {
 }
 void buildRotationAHL() {
   buildRotAbbr(gamesAHL, gameCountAHL, cfgFavTeamAHL, cfgLiveOnlyAHL, favOnlyOn(8), favIdxAHL, rotListAHL, rotCountAHL, rotBaseAHL);
+}
+void buildRotationLHJMQ() {
+  buildRotAbbr(gamesLHJMQ, gameCountLHJMQ, cfgFavTeamLHJMQ, cfgLiveOnlyLHJMQ, favOnlyOn(9), favIdxLHJMQ, rotListLHJMQ, rotCountLHJMQ, rotBaseLHJMQ);
 }
 void buildRotationCFL() {
   buildRotAbbr(gamesCFL, gameCountCFL, cfgFavTeamCFL, cfgLiveOnlyCFL, favOnlyOn(6), favIdxCFL, rotListCFL, rotCountCFL, rotBaseCFL);

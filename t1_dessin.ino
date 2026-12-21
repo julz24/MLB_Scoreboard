@@ -142,6 +142,7 @@ uint32_t pwhlTeamRGB(const char* ab) {
 }
 // 8.6.0 : AHL, pas de table : couleur moyenne du logo (HSK, gris et blanc, sort en blanc casse).
 uint32_t ahlTeamRGB(const char* ab) { return logoAvgRGB(ahlLogoByAbbrev(ab)); }
+uint32_t lhjmqTeamRGB(const char* ab) { return logoAvgRGB(lhjmqLogoByAbbrev(ab)); }   // 9.3.0 : idem
 
 // Classement PWHL : diapositive sl -> conference Est puis Ouest, 3 equipes par diapositive (rang en gris).
 static void drawStandHT(int px, const StandConfPWHL& d, int sl, uint32_t (*teamRGB)(const char*));
@@ -152,6 +153,12 @@ void drawStandingsPWHL(int px, int sl) {
 }
 // 8.6.0 : AHL, une diapositive par division (Atl, Nord, Cent, Pac) : les 3 premiers, comme la LNH.
 void drawStandingsAHL(int px, int di) { drawStandHT(px, standDivAHL[di], 0, ahlTeamRGB); }
+// 9.3.0 : LHJMQ, comme la PWHL : Est puis Ouest, 3 equipes par diapositive.
+void drawStandingsLHJMQ(int px, int sl) {
+  int c = 0, s0 = (standConfLHJMQ[0].n + 2) / 3;
+  if (sl >= s0) { c = 1; sl -= s0; }
+  drawStandHT(px, standConfLHJMQ[c], sl, lhjmqTeamRGB);
+}
 static void drawStandHT(int px, const StandConfPWHL& d, int sl, uint32_t (*teamRGB)(const char*)) {
   uint16_t white = C(255, 255, 255), grey = C(140, 140, 140);
   dma->setTextSize(1);
@@ -170,7 +177,7 @@ static void drawStandHT(int px, const StandConfPWHL& d, int sl, uint32_t (*teamR
     dma->print(r + 1);
     uint32_t rgb = teamRGB(d.teams[r].abbr);
     dma->setTextColor(C((rgb >> 16) & 0xFF, (rgb >> 8) & 0xFF, rgb & 0xFF));
-    dma->setCursor(px + 10, y);
+    dma->setCursor(px + (d.n >= 10 ? 16 : 10), y);   // 9.3.0 : rang a 2 chiffres (LHJMQ 10e) chevauchait le code
     dma->print(d.teams[r].abbr);
     char pts[5];
     snprintf(pts, sizeof(pts), "%d", d.teams[r].pts);
@@ -769,8 +776,8 @@ void drawRaceNHL(int px, int div, int slot) {
 int standShown[10];
 int standShownN = 0;
 // Cle unique d'une division/diapositive de classement (MLB 0-5, NHL 16+, NFL 32+, NBA 48+, NCAA 64, CFL 80+, EPL 96+,
-// PWHL 112+, AHL 128+).
-static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC, int nE, int nP) {
+// PWHL 112+, AHL 128+, LHJMQ 144+).
+static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC, int nE, int nP, int nA) {
   if (c < nM) return c;
   if (c < nM + nH) return 16 + (c - nM);
   if (c < nM + nH + nF) return 32 + (c - nM - nH);
@@ -779,7 +786,8 @@ static int standKeyOf(int c, int nM, int nH, int nF, int nB, int nN, int nC, int
   if (c < nM + nH + nF + nB + nN + nC) return 80 + (c - nM - nH - nF - nB - nN);
   if (c < nM + nH + nF + nB + nN + nC + nE) return 96 + (c - nM - nH - nF - nB - nN - nC);
   if (c < nM + nH + nF + nB + nN + nC + nE + nP) return 112 + (c - nM - nH - nF - nB - nN - nC - nE);
-  return 128 + (c - nM - nH - nF - nB - nN - nC - nE - nP);
+  if (c < nM + nH + nF + nB + nN + nC + nE + nP + nA) return 128 + (c - nM - nH - nF - nB - nN - nC - nE - nP);
+  return 144 + (c - nM - nH - nF - nB - nN - nC - nE - nP - nA);
 }
 bool standIsShown(int key) {
   for (int i = 0; i < standShownN; i++) if (standShown[i] == key) return true;
@@ -814,7 +822,8 @@ int drawStandingsCombined(int px, int offset) {
   int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
   int nPwhl = (cfgSportPWHL && standValidPWHL  && cfgShowStandPWHL) ? pwhlStandSlides() : 0;
   int nAhl  = (cfgSportAHL  && standValidAHL   && cfgShowStandAHL)  ? 4 : 0;
-  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl + nAhl;
+  int nQm   = (cfgSportLHJMQ && standValidLHJMQ && cfgShowStandLHJMQ) ? lhjmqStandSlides() : 0;
+  int total = nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl + nAhl + nQm;
   if (total == 0) {                         // 4.2.0 : rien a montrer -> la meteo (une fois), plutot que "aucun match"
     if (wxPanelCount == 0 && !cfgForceWeather) { drawWeatherClock(px); wxPanels[wxPanelCount++] = px; }
     else drawEmptySlot(px, "-");
@@ -825,11 +834,11 @@ int drawStandingsCombined(int px, int offset) {
   (void)nEpl;
   for (int t = 0; t < total; t++) {          // saute ce qui est deja a l'ecran
     int cand = (combinedStandRot + offset + t) % total;
-    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl, nPwhl);
+    int key = standKeyOf(cand, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl, nPwhl, nAhl);
     if (!standIsShown(key)) { idx = cand; skipped = t; break; }
   }                                           // tout deja affiche (1 seule division) : on garde le 1er
   {
-    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl, nPwhl);
+    int key = standKeyOf(idx, nMlb, nNhl, nNfl, nNba, nNcaa, nCfl, nEpl, nPwhl, nAhl);
     standMarkShown(key);
   }
   drawStandSlot(px, idx);
@@ -846,7 +855,8 @@ int standTotal() {
   int nEpl  = (cfgSportEPL  && standValidEPL   && cfgShowStandEPL)  ? eplStandSlides() : 0;
   int nPwhl = (cfgSportPWHL && standValidPWHL  && cfgShowStandPWHL) ? pwhlStandSlides() : 0;
   int nAhl  = (cfgSportAHL  && standValidAHL   && cfgShowStandAHL)  ? 4 : 0;
-  return nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl + nAhl;
+  int nQm   = (cfgSportLHJMQ && standValidLHJMQ && cfgShowStandLHJMQ) ? lhjmqStandSlides() : 0;
+  return nMlb + nNhl + nNfl + nNba + nNcaa + nCfl + nEpl + nPwhl + nAhl + nQm;
 }
 // Dessine la case idx (0..standTotal()-1) du classement combine.
 void drawStandSlot(int px, int idx) {
@@ -872,17 +882,18 @@ void drawStandSlot(int px, int idx) {
   } else if (idx < nMlb + nNhl + nNfl + nNba + nNcaa + nCfl) {
     drawStandingsCFL(px, idx - nMlb - nNhl - nNfl - nNba - nNcaa);
   } else {
-    int e = idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl;     // EPL, PWHL puis AHL (a la fin de la liste)
+    int e = idx - nMlb - nNhl - nNfl - nNba - nNcaa - nCfl;     // EPL, PWHL, AHL puis LHJMQ (a la fin de la liste)
     int nEpl  = (cfgSportEPL && standValidEPL && cfgShowStandEPL) ? eplStandSlides() : 0;
     int nPwhl = (cfgSportPWHL && standValidPWHL && cfgShowStandPWHL) ? pwhlStandSlides() : 0;
     if (e < nEpl)              drawStandingsEPL(px, e);
     else if (e < nEpl + nPwhl) drawStandingsPWHL(px, e - nEpl);
-    else                       drawStandingsAHL(px, e - nEpl - nPwhl);
+    else if (e < nEpl + nPwhl + 4 && cfgSportAHL && standValidAHL && cfgShowStandAHL) drawStandingsAHL(px, e - nEpl - nPwhl);
+    else drawStandingsLHJMQ(px, e - nEpl - nPwhl - ((cfgSportAHL && standValidAHL && cfgShowStandAHL) ? 4 : 0));
   }
 }
 // 8.2.2 : cases [start, start+cnt) du sport k (ordre NSPORT) dans la liste de drawStandSlot.
 void standRange(int k, int& start, int& cnt) {
-  int c[9] = {
+  int c[NSPORT] = {
     (cfgSportMLB  && standValid    && cfgShowStandMLB)  ? (cfgWildCard    ? 4 : 6) : 0,
     (cfgSportNHL  && standValidNHL && cfgShowStandNHL)  ? (cfgWildCardNHL ? 8 : 4) : 0,
     (cfgSportNFL  && standValidNFL && cfgShowStandNFL)  ? 8 : 0,
@@ -891,8 +902,9 @@ void standRange(int k, int& start, int& cnt) {
     (cfgSportCFL  && standValidCFL && cfgShowStandCFL)  ? 2 : 0,
     (cfgSportEPL  && standValidEPL && cfgShowStandEPL)  ? eplStandSlides() : 0,
     (cfgSportPWHL && standValidPWHL && cfgShowStandPWHL) ? pwhlStandSlides() : 0,
-    (cfgSportAHL  && standValidAHL  && cfgShowStandAHL)  ? 4 : 0 };
-  static const uint8_t POS[NSPORT] = {1, 0, 2, 3, 4, 7, 5, 6, 8};   // NHL MLB NFL NBA NCAA PWHL CFL EPL AHL -> ordre des cases
+    (cfgSportAHL  && standValidAHL  && cfgShowStandAHL)  ? 4 : 0,
+    (cfgSportLHJMQ && standValidLHJMQ && cfgShowStandLHJMQ) ? lhjmqStandSlides() : 0 };
+  static const uint8_t POS[NSPORT] = {1, 0, 2, 3, 4, 7, 5, 6, 8, 9};   // NHL MLB NFL NBA NCAA PWHL CFL EPL AHL LHJMQ -> ordre des cases
   start = 0;
   for (int i = 0; i < POS[k]; i++) start += c[i];
   cnt = c[POS[k]];
@@ -1722,8 +1734,8 @@ void drawNoGameNHL(int px) {
 
 // PWHL : une equipe sans logo (nouvelle equipe, code inconnu) est affichee par
 // son code en texte dans la meme zone 20x20 - jamais un trou noir.
-void drawPwhlTeam20(int x, const char* abbr, bool ahl) {
-  const uint16_t* lg = ahl ? ahlLogoByAbbrev(abbr) : pwhlLogoByAbbrev(abbr);
+void drawPwhlTeam20(int x, const char* abbr, int ahl) {   // ahl : 0 PWHL, 1 AHL, 2 LHJMQ
+  const uint16_t* lg = ahl == 1 ? ahlLogoByAbbrev(abbr) : ahl == 2 ? lhjmqLogoByAbbrev(abbr) : pwhlLogoByAbbrev(abbr);
   if (lg) { drawTeamLogoNFL(x, NFL_LOGO_Y, lg); return; }
   dma->drawRect(x, NFL_LOGO_Y, NFL_LOGO_W, NFL_LOGO_H, C(60, 60, 60));
   int n = strlen(abbr);
@@ -1742,7 +1754,7 @@ void drawPwhlTeam20(int x, const char* abbr, bool ahl) {
   }
 }
 
-void drawPanelHT(int px, const GamePWHL& g, bool ahl) {
+void drawPanelHT(int px, const GamePWHL& g, int ahl) {
   drawPwhlTeam20(px,                   g.awayAbbr, ahl);
   drawPwhlTeam20(px + NFL_COL_RIGHT_X, g.homeAbbr, ahl);
   if (g.state == 1) {     // EN DIRECT : pointages + periode (pas de chrono dans cette API)
@@ -1763,7 +1775,16 @@ void drawPanelHT(int px, const GamePWHL& g, bool ahl) {
 }
 
 void drawPanelPWHL(int px, const GamePWHL& g) { drawPanelHT(px, g, false); }
-void drawPanelAHL(int px, const GamePWHL& g)  { drawPanelHT(px, g, true); }
+void drawPanelAHL(int px, const GamePWHL& g)  { drawPanelHT(px, g, 1); }
+void drawPanelLHJMQ(int px, const GamePWHL& g) { drawPanelHT(px, g, 2); }
+
+// LHJMQ "aucun match" : logo du favori (20x20) ou, sans favori, celui de la ligue (38x28).
+void drawNoGameLHJMQ(int px) {
+  const uint16_t* lg = cfgFavTeamLHJMQ[0] ? lhjmqLogoByAbbrev(cfgFavTeamLHJMQ) : nullptr;
+  if (lg) drawTeamLogoNFL(px + 5, 6, lg);
+  else    blit565(px + 1, (PANEL_RES_Y - LHJMQ_LEAGUE_H) / 2, LOGO_LHJMQ_LEAGUE, LHJMQ_LEAGUE_W, LHJMQ_LEAGUE_H);
+  drawNoGameText(px);
+}
 
 // AHL "aucun match" : logo du favori (20x20) ou, sans favori, celui de la ligue (28x28).
 void drawNoGameAHL(int px) {
@@ -1958,6 +1979,7 @@ void drawFavLater(int k, int px, int slot) {
     case 6: drawTeamLogoNFL(px + 5, 6, cflLogo(t)); break;
     case 7: drawTeamLogoNFL(px + 5, 6, eplLogo(t)); break;
     case 8: { const uint16_t* lg = ahlLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, true); } break;
+    case 9: { const uint16_t* lg = lhjmqLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, 2); } break;
   }
   static const char* const JF[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
   static const char* const JE[7] = {"SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"};
@@ -2143,6 +2165,7 @@ const uint16_t* winLogo(int sp, const char* ab, int& ln) {
     case 6: return cflLogo(ab);
     case 7: return eplLogo(ab);
     case 8: return ahlLogoByAbbrev(ab);
+    case 9: return lhjmqLogoByAbbrev(ab);
   }
   return nullptr;
 }
@@ -2156,6 +2179,7 @@ uint32_t winRGB(int sp, const char* ab) {
     case 6: return cflTeamRGB(ab);
     case 7: return eplTeamRGB(ab);
     case 8: return ahlTeamRGB(ab);
+    case 9: return lhjmqTeamRGB(ab);
   }
   // NCAA : pas de table de couleurs -> moyenne des pixels colores du logo
   int ln; const uint16_t* lg = winLogo(sp, ab, ln);
@@ -2251,6 +2275,12 @@ void winScan() {
       const GamePWHL& g = gamesAHL[i];
       winGame(8, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, strcmp(g.homeAbbr, cfgFavTeamAHL) == 0,
               strcmp(g.awayAbbr, cfgFavTeamAHL) == 0, cfgFavTeamAHL, g.wasSO ? "F/TB" : g.wasOT ? "F/OT" : "FINAL");
+    }
+  if (cfgSportLHJMQ && cfgFavTeamLHJMQ[0])
+    for (int i = 0; i < gameCountLHJMQ; i++) {
+      const GamePWHL& g = gamesLHJMQ[i];
+      winGame(9, g.awayAbbr, g.homeAbbr, g.awayScore, g.homeScore, g.state, strcmp(g.homeAbbr, cfgFavTeamLHJMQ) == 0,
+              strcmp(g.awayAbbr, cfgFavTeamLHJMQ) == 0, cfgFavTeamLHJMQ, g.wasSO ? "F/TB" : g.wasOT ? "F/OT" : "FINAL");
     }
   xSemaphoreGive(dataMutex);
 }
