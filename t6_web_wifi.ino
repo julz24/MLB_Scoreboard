@@ -222,6 +222,9 @@ void handleState() {
   j += ",\"favCfl\":\"" + String(cfgFavTeamCFL) + "\"";
   j += ",\"liveCfl\":" + String(cfgLiveOnlyCFL ? "true" : "false");
   j += ",\"showStCfl\":" + String(standUser[6] ? "true" : "false");
+  j += ",\"altAhl\":\"" + String(cfgAltAHL) + "\",\"altAhlAv\":\"";
+  { bool first = true; for (const AhlLogo& l : AHL_ALT_LOGOS) { if (!first) j += ","; first = false; j += l.abbr; } }
+  j += "\"";
   j += ",\"altCfl\":\"" + String(cfgAltCFL) + "\"";
   j += ",\"altCflAv\":\"";
   { bool first = true; for (int i = 0; i < (int)CFL_LOGO_COUNT; i++) if (CFL_LOGOS[i].alt != CFL_LOGOS[i].data) { if (!first) j += ","; first = false; j += CFL_LOGOS[i].abbr; } }
@@ -380,7 +383,7 @@ void handleGames() {
 }
 
 // Liste des logos alternatifs recue de la web UI ("WSH,CAR") -> ",WSH,CAR," ; on ne garde que les
-// equipes qui ont vraiment un logo alternatif (sport 0 = LNH, 6 = CFL). Construite a cote puis copiee.
+// equipes qui ont vraiment un logo alternatif (sport 0 = LNH, 6 = CFL, 8 = AHL). Construite a cote puis copiee.
 static void setAltList(String in, int sport, char* dst, size_t cap) {
   char out[140] = ",";
   in.toUpperCase();
@@ -391,6 +394,7 @@ static void setAltList(String in, int sport, char* dst, size_t cap) {
     p = c + 1;
     if (ab.length() < 2 || ab.length() > 3) continue;
     bool ok = sport == 0  ? nhlAltLogoByAbbrev(ab.c_str()) != nullptr
+            : sport == 8  ? ahlAltLogoByAbbrev(ab.c_str()) != nullptr
             : sport == 10 ? nhlRemixLogoByAbbrev(ab.c_str()) != nullptr   // 10 = Hometown remix LNH
                           : cflLogoByAbbrev(ab.c_str(), true) != cflLogoByAbbrev(ab.c_str(), false);
     if (!ok || altListHas(out, ab.c_str()) || strlen(out) + ab.length() + 2 > cap) continue;
@@ -421,7 +425,7 @@ void handleLogo() {
     case 5: px = pwhlLogoByAbbrev(a.c_str()); break;
     case 6: px = cflLogoByAbbrev(a.c_str(), server.hasArg("alt") ? server.arg("alt") == "1" : altListHas(cfgAltCFL, a.c_str())); break;
     case 7: px = eplLogoByAbbrev(a.c_str()); break;
-    case 8: px = ahlLogoByAbbrev(a.c_str()); break;
+    case 8: px = !server.hasArg("alt") ? ahlLogo(a.c_str()) : server.arg("alt") == "1" ? ahlAltLogoByAbbrev(a.c_str()) : ahlLogoByAbbrev(a.c_str()); break;
     case 9: px = lhjmqLogoByAbbrev(a.c_str()); break;
   }
   if (!px) { server.send(404, "text/plain", "aucun logo"); return; }
@@ -588,6 +592,7 @@ void handleSet() {
   if (server.hasArg("spCfl")) { cfgSportCFL = server.arg("spCfl").toInt() == 1; dirty = true; if (cfgSportCFL) { lastFetchCFL = millis() - FETCH_MS_SLOW - 1; lastStandCFL = millis() - STAND_MS - 1; } }
   if (server.hasArg("liveCfl")) { cfgLiveOnlyCFL = server.arg("liveCfl").toInt() == 1; buildRotationCFL(); }
   if (server.hasArg("showStCfl")) { standUser[6] = server.arg("showStCfl").toInt() == 1; applyFavOnly(); dirty = true; }
+  if (server.hasArg("altAhl")) { setAltList(server.arg("altAhl"), 8, cfgAltAHL, sizeof(cfgAltAHL)); dirty = true; }
   if (server.hasArg("altCfl")) { setAltList(server.arg("altCfl"), 6, cfgAltCFL, sizeof(cfgAltCFL)); dirty = true; }
   if (server.hasArg("favCfl")) {
     String fc = server.arg("favCfl");

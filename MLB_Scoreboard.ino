@@ -346,6 +346,7 @@ char     cfgFavTeamCFL[4] = "";    // code CFL favori (MTL, WPG, BC...) ; "" = a
 bool     cfgLiveOnlyCFL   = false; // CFL : matchs en direct seulement
 bool     cfgShowStandPWHL = true;  // classement Est / Ouest PWHL dans la rotation
 bool     cfgShowStandCFL  = true;  // classement Est / Ouest dans la rotation
+char     cfgAltAHL[40]    = ",";   // logos alternatifs AHL (meme format)
 char     cfgAltCFL[40]    = ",";   // logos alternatifs CFL choisis equipe par equipe (meme format que cfgAltNHL)
 bool     cfgSportEPL      = false; // Premier League (EPL) active (desactivee par defaut)
 char     cfgFavTeamEPL[4] = "";    // abreviation ESPN favorite (ARS, LIV, MNC...) ; "" = aucune
@@ -450,6 +451,7 @@ void loadCfg() {
   cfgLiveOnlyLHJMQ  = prefs.getBool("liveQm", false);
   cfgShowStandLHJMQ = prefs.getBool("showStQm", true);
   { String fa = prefs.getString("favQm", ""); fa.toCharArray(cfgFavTeamLHJMQ, sizeof(cfgFavTeamLHJMQ)); }
+  if (prefs.isKey("altAhlL")) prefs.getString("altAhlL", cfgAltAHL, sizeof(cfgAltAHL));
   if (prefs.isKey("altCflL")) prefs.getString("altCflL", cfgAltCFL, sizeof(cfgAltCFL));
   else if (prefs.getBool("altLogoCfl", false)) {   // ancien interrupteur global
     strcpy(cfgAltCFL, ",");
@@ -558,6 +560,7 @@ void saveCfg() {
   prefs.putBool("liveQm", cfgLiveOnlyLHJMQ);
   prefs.putBool("showStQm", standUser[9]);
   prefs.putString("favQm", String(cfgFavTeamLHJMQ));
+  prefs.putString("altAhlL", cfgAltAHL);
   prefs.putString("altCflL", cfgAltCFL);
   prefs.putString("favCfl", String(cfgFavTeamCFL));
   prefs.putBool("spEpl", cfgSportEPL);

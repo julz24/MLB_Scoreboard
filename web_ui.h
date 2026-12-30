@@ -600,6 +600,7 @@ body.t3 .gt,body.t3 .qb,body.t3 .lgT{background:#000}body.t3 #thL{opacity:.35;po
   <div class="row"><label id="t_favAhl">Équipe favorite</label>
     <select id="favAhl" onchange="set('favAhl',this.value)"></select>
   </div>
+  <div id="altG8"></div>
   <div class="row"><div><div class="pinL">Épingler aux panneaux</div><div class="hint pinH"></div></div>
     <div class="pinD" id="pin8"></div>
   </div>
@@ -1625,7 +1626,7 @@ function gmLoad(){
   if(curView()!=='') return;                                   // seulement sur l'accueil
   fetch('/api/games',{cache:'no-store'}).then(r=>r.ok?r.text():null).then(t=>{
     if(!t) return;
-    const alt=altList(0)+'/'+altList(6);                          // logos alternatifs LNH / CFL
+    const alt=altList(0)+'/'+altList(6)+'/'+altList(8);                          // logos alternatifs LNH / CFL
     let redo=false;
     if(alt!==gmAlt){ if(gmAlt!==null) redo=true; gmAlt=alt; }
     if(t===gmJson&&!redo) return;
@@ -1654,18 +1655,29 @@ function gmApplyLang(){
 }
 const PK={favNhl:0,fav:1,favNfl:2,favNba:3,favNc0:4,favNc1:4,favNc2:4,favNc3:4,favNc4:4,favNc6:4,favPwhl:5,favCfl:6,favEpl:7,favAhl:8,favQm:9};
 let pkCur=null;
-const ALTK={0:'altNhl',6:'altCfl',10:'remixNhl'};   // 10 = Hometown remix LNH
+const ALTK={0:'altNhl',6:'altCfl',8:'altAhl',10:'remixNhl'};   // 10 = Hometown remix LNH
 let altLoc={}, altSig={};
 function altList(s){
   const l=altLoc[s]; if(l&&Date.now()<l.t) return l.v;
   return (lastState&&lastState[ALTK[s]])||',';
 }
 function altOn(s,ab){ return altList(s).includes(','+ab+','); }
-function lk(s,ab){ return s+'|'+ab+(s==0?'|'+lgMode(ab):s==6?'|'+(altOn(s,ab)?1:0):''); }    // cle du logo (LNH : 0 reg / 1 alt / 2 remix ; CFL : + logo alternatif)
+function lk(s,ab){ return s+'|'+ab+(s==0?'|'+lgMode(ab):s==6||(s==8&&altAv(8).includes(ab))?'|'+(altOn(s,ab)?1:0):''); }    // cle du logo (LNH : 0 reg / 1 alt / 2 remix ; CFL : + logo alternatif)
 function lgMode(ab){ return altOn(10,ab)&&altAv(10).includes(ab)?2:altOn(0,ab)&&altAv(0).includes(ab)?1:0; }
 function altAv(s){ return ((lastState&&lastState[ALTK[s]+'Av'])||'').split(',').filter(Boolean); }
+function altAhl(){   // AHL : Regulier / Alternatif par equipe, directement dans la carte
+  if(curView()!=='ahl') return;
+  const sig=lang+'/'+altAv(8)+'/'+altList(8); if(altSig[8]===sig) return;
+  altSig[8]=sig;
+  altG8.innerHTML=altAv(8).map(ab=>'<div class="row"><label>Logo '+esc(AHL_TEAMS[ab]||ab)+'</label><div style="display:flex;gap:8px">'+[0,1].map(m=>
+    '<button type="button" class="lgO'+(m===+altOn(8,ab)?' on':'')+'" data-a="'+ab+'" data-m="'+m+'"><canvas data-l="8|'+ab+'|'+m+'" width="1" height="1"></canvas>'+TRX[m?'lgAlt':'lgReg'][lang]+'</button>').join('')+'</div></div>').join('');
+  for(const c of altG8.querySelectorAll('canvas')) gmPaint(c);
+}
+altG8.addEventListener('click',e=>{
+  const o=e.target.closest('.lgO'); if(o&&+o.dataset.m!==+altOn(8,o.dataset.a)) altTap(8,o.dataset.a);
+});
 function altRender(){
-  lgRender();
+  lgRender(); altAhl();
   for(const s of [6]){
     const g=document.getElementById('altG'+s); if(!g) continue;
     const r=g.previousElementSibling;

@@ -141,6 +141,11 @@ uint32_t pwhlTeamRGB(const char* ab) {
   return logoAvgRGB(pwhlLogoByAbbrev(ab));
 }
 // 8.6.0 : AHL, pas de table : couleur moyenne du logo (HSK, gris et blanc, sort en blanc casse).
+// Logo AHL a afficher : l'alternatif si l'equipe est cochee (cfgAltAHL), sinon le regulier.
+const uint16_t* ahlLogo(const char* ab) {
+  const uint16_t* alt = altListHas(cfgAltAHL, ab) ? ahlAltLogoByAbbrev(ab) : nullptr;
+  return alt ? alt : ahlLogoByAbbrev(ab);
+}
 uint32_t ahlTeamRGB(const char* ab) { return logoAvgRGB(ahlLogoByAbbrev(ab)); }
 uint32_t lhjmqTeamRGB(const char* ab) { return logoAvgRGB(lhjmqLogoByAbbrev(ab)); }   // 9.3.0 : idem
 
@@ -1735,7 +1740,7 @@ void drawNoGameNHL(int px) {
 // PWHL : une equipe sans logo (nouvelle equipe, code inconnu) est affichee par
 // son code en texte dans la meme zone 20x20 - jamais un trou noir.
 void drawPwhlTeam20(int x, const char* abbr, int ahl) {   // ahl : 0 PWHL, 1 AHL, 2 LHJMQ
-  const uint16_t* lg = ahl == 1 ? ahlLogoByAbbrev(abbr) : ahl == 2 ? lhjmqLogoByAbbrev(abbr) : pwhlLogoByAbbrev(abbr);
+  const uint16_t* lg = ahl == 1 ? ahlLogo(abbr) : ahl == 2 ? lhjmqLogoByAbbrev(abbr) : pwhlLogoByAbbrev(abbr);
   if (lg) { drawTeamLogoNFL(x, NFL_LOGO_Y, lg); return; }
   dma->drawRect(x, NFL_LOGO_Y, NFL_LOGO_W, NFL_LOGO_H, C(60, 60, 60));
   int n = strlen(abbr);
@@ -1788,7 +1793,7 @@ void drawNoGameLHJMQ(int px) {
 
 // AHL "aucun match" : logo du favori (20x20) ou, sans favori, celui de la ligue (28x28).
 void drawNoGameAHL(int px) {
-  const uint16_t* lg = cfgFavTeamAHL[0] ? ahlLogoByAbbrev(cfgFavTeamAHL) : nullptr;
+  const uint16_t* lg = cfgFavTeamAHL[0] ? ahlLogo(cfgFavTeamAHL) : nullptr;
   if (lg) drawTeamLogoNFL(px + 5, 6, lg);
   else    blit565(px + 1, (PANEL_RES_Y - AHL_LEAGUE_H) / 2, LOGO_AHL_LEAGUE, AHL_LEAGUE_W, AHL_LEAGUE_H);
   drawNoGameText(px);
@@ -1978,7 +1983,7 @@ void drawFavLater(int k, int px, int slot) {
     case 5: { const uint16_t* lg = pwhlLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, false); } break;
     case 6: drawTeamLogoNFL(px + 5, 6, cflLogo(t)); break;
     case 7: drawTeamLogoNFL(px + 5, 6, eplLogo(t)); break;
-    case 8: { const uint16_t* lg = ahlLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, true); } break;
+    case 8: { const uint16_t* lg = ahlLogo(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, true); } break;
     case 9: { const uint16_t* lg = lhjmqLogoByAbbrev(t); if (lg) drawTeamLogoNFL(px + 5, 6, lg); else drawPwhlTeam20(px + 5, t, 2); } break;
   }
   static const char* const JF[7] = {"DIM", "LUN", "MAR", "MER", "JEU", "VEN", "SAM"};
@@ -2164,7 +2169,7 @@ const uint16_t* winLogo(int sp, const char* ab, int& ln) {
     case 5: return pwhlLogoByAbbrev(ab);
     case 6: return cflLogo(ab);
     case 7: return eplLogo(ab);
-    case 8: return ahlLogoByAbbrev(ab);
+    case 8: return ahlLogo(ab);
     case 9: return lhjmqLogoByAbbrev(ab);
   }
   return nullptr;
